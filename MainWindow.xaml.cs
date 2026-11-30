@@ -233,6 +233,9 @@ public partial class MainWindow : Window
         PreciseSwitch.IsChecked = settings.PrecisePrompts;
         AdvancedModeSwitch.IsChecked = settings.AdvancedMode;
         SmartSwitch.IsChecked = settings.SmartPromptsOn;
+        SmartNegativeSwitch.IsChecked = settings.SmartNegativeOn;
+        if (!lockHooked) { lockHooked = true; PromptBox.TextChanged += (_, _) => ShowSmartLock(); }
+        ShowSmartLock();
         ApplyPanelSide();
         ShowAdvanced();
         StrengthSlider.Value = settings.Strength;
@@ -291,6 +294,7 @@ public partial class MainWindow : Window
         settings.PrecisePrompts = PreciseOn;
         settings.AdvancedMode = AdvancedOn;
         settings.SmartPromptsOn = SmartOn;
+        settings.SmartNegativeOn = SmartNegativeSwitch.IsChecked == true;
         settings.Strength = StrengthSlider.Value;
         settings.Style = Picked(StyleGroup);
 

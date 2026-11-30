@@ -191,6 +191,8 @@
                     ToolTip="A new version is downloaded: restart now to use it, or it's installed when you close Ember" AutomationProperties.Name="Update">
               <Grid><TextBlock Text="&#xE896;"/><TextBlock x:Name="UpdateBtnText" Text="Update" Visibility="Collapsed"/></Grid>
             </Button>
+            <Button x:Name="LocalAiRailBtn" Style="{StaticResource RailButton}" Content="&#xE8BD;" Click="LocalAi_Click"
+                    ToolTip="Local AI: talk to it, have it change your prompt, and see what Smart prompts wrote" AutomationProperties.Name="Local AI"/>
             <Button Style="{StaticResource RailButton}" Content="&#xE7B8;" Click="Bundles_Click" ToolTip="Ready-made setups: a model, its LoRAs and settings, in one click" AutomationProperties.Name="Bundles"/>
             <Button Style="{StaticResource RailButton}" Content="&#xE8F1;" Click="Models_Click" ToolTip="Installed models and more to download" AutomationProperties.Name="Models"/>
             <Button x:Name="ExpertRailBtn" Style="{StaticResource RailButton}" Content="&#xE943;" Click="Expert_Click" ToolTip="ComfyUI's own node editor, inside Ember. The most advanced option." AutomationProperties.Name="ComfyUI"/>
@@ -566,6 +568,13 @@
               <CheckBox x:Name="SmartSwitch" Style="{StaticResource Switch}" Foreground="{DynamicResource Ink}" FontSize="13" Content="Smart prompts"
                         VerticalAlignment="Center" Margin="0,0,24,8" Checked="Smart_Changed" Unchecked="Smart_Changed" ToolTipOpening="Smart_ToolTipOpening"
                         ToolTip="Rewrites a prompt that's in the wrong kind of words for the model."/>
+              <CheckBox x:Name="SmartNegativeSwitch" Style="{StaticResource Switch}" Foreground="{DynamicResource Ink}" FontSize="13" Content="Smart negative"
+                        VerticalAlignment="Center" Margin="0,0,24,8" Checked="SmartNegative_Changed" Unchecked="SmartNegative_Changed"
+                        IsEnabled="{Binding IsChecked, ElementName=SmartSwitch}"
+                        ToolTip="With Smart prompts on, the local AI also writes a negative prompt that guards your picture: other hair colours than yours, extra people, another setting, and the usual flaws. Your own negative words stay, and nothing your prompt asks for goes in. Off: only the prompt is rewritten."/>
+              <Button x:Name="SmartLockBtn" Style="{StaticResource Ghost}" Height="26" Padding="10,0" FontSize="12" Margin="0,0,24,8" VerticalAlignment="Center"
+                      Visibility="Collapsed" Content="Locked: the local AI made this prompt" Click="SmartLock_Click"
+                      ToolTip="This prompt was written by the local AI, so Smart prompts sends it as it is and doesn't open the AI again (no rewrite, no smart negative, no fitting a video to its start picture). Click to improve it again, in the chat that wrote it."/>
               <CheckBox x:Name="PreciseSwitch" Style="{StaticResource Switch}" Foreground="{DynamicResource Ink}" FontSize="13" Content="Precise prompts"
                         VerticalAlignment="Center" Margin="0,0,24,0" Checked="Precise_Changed" Unchecked="Precise_Changed"
                         ToolTip="Tidies the prompt on its way to the model, without changing the prompt box: adds 1boy/1girl when a man and a woman are described, puts quality tags and the people count first, sends repeats once, and takes words you asked for out of the negative. Takes no time."/>
@@ -1914,6 +1923,36 @@
         </DockPanel>
       </Border>
     </Grid>
+
+    <!-- the local AI's chat: a drawer beside the rail, so the prompt box stays in view -->
+    <Border x:Name="LocalAiPanel" Grid.Row="1" Visibility="Collapsed" Width="440" HorizontalAlignment="Right" Margin="0,0,72,0"
+            Background="{DynamicResource Surface}" BorderBrush="{DynamicResource LineStrong}" BorderThickness="1,0,1,0">
+      <DockPanel Margin="18,16,18,16">
+        <DockPanel DockPanel.Dock="Top">
+          <Button DockPanel.Dock="Right" Style="{StaticResource IconBtn}" Content="&#xE8BB;" Click="LocalAiClose_Click" ToolTip="Close" AutomationProperties.Name="Close the local AI chat"/>
+          <Button DockPanel.Dock="Right" Style="{StaticResource Ghost}" Height="32" Padding="12,0" Margin="0,0,8,0" Content="New chat" Click="NewAiChat_Click"
+                  ToolTip="Start a new conversation (the others stay saved)"/>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="Local AI" FontSize="18" FontWeight="SemiBold"/>
+            <TextBlock x:Name="AiStatus" Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+          </StackPanel>
+        </DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,12,0,0">
+          <Button x:Name="DeleteAiChatBtn" DockPanel.Dock="Right" Style="{StaticResource IconBtn}" Content="&#xE74D;" Margin="8,0,0,0" Click="DeleteAiChat_Click"
+                  ToolTip="Delete this chat" AutomationProperties.Name="Delete this chat"/>
+          <ComboBox x:Name="AiChatBox" Height="34" SelectionChanged="AiChat_SelectionChanged" AutomationProperties.Name="Saved chats" ToolTip="Your saved chats, newest first"/>
+        </DockPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+          <Button x:Name="AiSendBtn" DockPanel.Dock="Right" Style="{StaticResource Primary}" Width="76" Height="44" Margin="8,0,0,0" VerticalAlignment="Bottom"
+                  Content="Send" Click="AiSend_Click" ToolTip="Send (Enter). Shift + Enter starts a new line."/>
+          <TextBox x:Name="AiInput" Style="{StaticResource Input}" MinHeight="44" MaxHeight="140" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                   PreviewKeyDown="AiInput_PreviewKeyDown" Tag="Ask anything, or: make her hair red, switch to her on top…" AutomationProperties.Name="Message to the local AI"/>
+        </DockPanel>
+        <ScrollViewer x:Name="AiScroll" VerticalScrollBarVisibility="Auto" Margin="0,12,0,0">
+          <StackPanel x:Name="AiMessages" Margin="0,0,6,0"/>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
 
     <!-- bundles -->
     <Grid x:Name="BundlesPanel" Grid.RowSpan="2" Visibility="Collapsed" Background="#E0000000" MouseLeftButtonUp="OverlayBackdrop_Click">

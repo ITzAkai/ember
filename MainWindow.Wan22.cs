@@ -54,8 +54,11 @@ public partial class MainWindow
         negative = WithoutConflicts(string.Join(", ", new[] { negative, RealismNegativeFor(negative) }.Where(t => t != "")), prompt);
         double cfg = CfgSlider.Value;
         string sampler = (string)SamplerBox.SelectedItem, scheduler = (string)SchedulerBox.SelectedItem;
+        var typed = PromptBox.Text.Trim();
         await Enqueue(1, async job =>
         {
+            // Smart prompts: the motion fitted to the pose in the start picture, and the negative
+            (prompt, negative) = await SmartVideo(job, typed, start, prompt, negative);
             var name = $"vid_{DateTime.Now:yyMMdd_HHmmss_fff}";
             var g = new JsonObject
             {

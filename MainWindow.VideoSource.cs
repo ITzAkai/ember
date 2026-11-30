@@ -288,12 +288,15 @@ public partial class MainWindow
         string name = $"vid_{DateTime.Now:yyMMdd_HHmmss_fff}", sourceName = null;
         var partFiles = new List<string>();          // ComfyUI's names of the parts made so far
         bool goOnFromSource = use == "extend";
+        var typedWords = PromptBox.Text.Trim();
 
         async Task<JsonObject> Part(Job job, int k)
         {
             int len = parts[k];
             bool last = k == parts.Count - 1, goOn = k > 0 || goOnFromSource;
             if (parts.Count > 1) job.Verb = $"Filming part {k + 1} of {parts.Count} · step";
+            // Smart prompts: the motion fitted to the pose in the start picture, for every part
+            if (k == 0 && use == null) (prompt, negative) = await SmartVideo(job, typedWords, start, prompt, negative);
             sourceName ??= src == null || use == null ? null : await ComfyVideoName(src, job);
             var g = new JsonObject
             {

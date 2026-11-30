@@ -23,6 +23,7 @@ public partial class MainWindow
         RailHost.BorderThickness = right ? new Thickness(0, 0, 1, 0) : new Thickness(1, 0, 0, 0);
         Application.Current.Resources["RailBarSide"] = right ? HorizontalAlignment.Right : HorizontalAlignment.Left;
         if (PanelRightSwitch != null) PanelRightSwitch.IsChecked = right;
+        PlaceLocalAi();
     }
 
     // the swap button at the top of the panel: the same as Settings > Layout, one click

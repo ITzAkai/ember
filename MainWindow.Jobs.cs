@@ -31,6 +31,7 @@ class Job
     public bool Continued;                          // on its second part or later: keeps the time it began
     public string TimeKey;                          // a plain picture's model, size and steps: how long it took is kept for the estimate on Generate
     public Action<Shot> Arrived;                    // told of each result as it lands (a picture-then-video chain waits on it)
+    public CancellationTokenSource Thinking;        // Smart prompts' local AI writing for it: cancelling the job stops the AI
 }
 
 // files several jobs use: removed when the last of them is done
@@ -177,14 +178,9 @@ public partial class MainWindow
         {
             if (runWorkflow) return new JsonObject { ["prompt"] = WorkflowGraph(seed + job.Number, prompt, negative), ["client_id"] = clientId };
             // new pictures in the model's own kind of words
-            if (!edit && expand == null)
-            {
-                var slot = job.Slots.FirstOrDefault();
-                var was = slot?.Progress;
-                if (slot != null && SmartOn) slot.Progress = "Smart prompts: rewriting…";      // a few seconds with the local AI
-                prompt = await SmartPrompt(prompt);
-                if (slot != null && slot.Progress == "Smart prompts: rewriting…") slot.Progress = was;
-            }
+            // Smart prompts: the prompt and its negative in one opening of the local AI
+            if (!edit && expand == null && SmartOn && !SmartLocked(prompt))
+                (prompt, negative) = await WithLocalAi(job, async _ => { var p = await SmartPrompt(prompt, job); return (p, await SmartNegative(p, negative, job)); });
             string image = null, keep = null;
             bool masked = false, small = false;
             double? denoise = null;
@@ -368,6 +364,7 @@ public partial class MainWindow
     {
         if (error == null && job.Next is { } next && jobs.Contains(job)) { _ = Continue(job, next); return; }
         if (!jobs.Remove(job)) return;
+        try { job.Thinking?.Cancel(); } catch { }                    // cancelled while the local AI wrote its prompt: the AI stops and closes
         if (LivePanel.DataContext is Shot watched && job.Slots.Contains(watched)) CloseLive();   // the picture being watched won't come
         if (error == null && server != null && loraRows.Any(r => r.Box?.SelectedItem is string s && s != "None")) CheckLoraLog(job.LogStart);
         foreach (var slot in job.Slots) shots.Remove(slot);           // nothing came for these

@@ -45,6 +45,7 @@ public class Settings
     // prompts rewritten into the model's own kind of words (MainWindow.Smart.cs); off by default: on a 6 GB card the writer runs
     // partly from system memory and a rewrite took about 4 minutes (a new name, so copies that had it on start off again)
     public bool SmartPromptsOn { get; set; }
+    public bool SmartNegativeOn { get; set; } = true;             // with Smart prompts: the local AI writes a negative that guards the picture too
     public bool PanelOnRight { get; set; }                        // Settings > Layout: the panel on the right and the rail on the left               // prompts rewritten into the model's own kind of words (MainWindow.Smart.cs)
     public double Strength { get; set; } = 0.6;
     public HashSet<string> Favorites { get; set; } = new();     // file names in output/forge
