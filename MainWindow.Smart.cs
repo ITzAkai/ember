@@ -22,6 +22,11 @@ public partial class MainWindow
     string lastSmart;           // the last rewrite, shown on the switch's tooltip
 
     bool SmartOn => SmartSwitch?.IsChecked == true;
+    bool fastHelper;            // the text model call is Smart prompts': the 4B writer
+
+    // the Qwen3-VL 4B to write with: an uncensored copy (heretic, abliterated) first, as the stock one tones down adult prompts
+    string Writer4B => textEncoders.Where(t => PartKind("text_encoders", t) == "qwen3vl_4b")
+        .OrderByDescending(t => System.Text.RegularExpressions.Regex.IsMatch(t, "heretic|abliterat|uncensor", System.Text.RegularExpressions.RegexOptions.IgnoreCase)).FirstOrDefault() ?? kreaTe;
 
     // a short idea also gets what a good picture needs around it; who's in it and what they do stay exactly as asked
     const string ExpandShort = " The user's idea is short: also add the details a strong picture needs that fit it (setting details, lighting, framing, mood, image quality), " +
@@ -49,6 +54,7 @@ public partial class MainWindow
         if (!smartRewrites.TryGetValue(key, out var rewrite))
         {
             plainHelper = true;         // the plain helper: MOSS-Image's would write a caption of its own
+            fastHelper = true;          // and the 4B, which leaves room for the picture model
             try
             {
                 // the "as written" systems also turn tags into tags (or sentences into sentences): only filling out is new then
@@ -59,7 +65,7 @@ public partial class MainWindow
                         : "Smart prompts: writing your tags as a description, which this model follows best…",
                     maxTokens: 350, temperature: expand ? 0.5 : 0.2);
             }
-            finally { plainHelper = false; }
+            finally { plainHelper = false; fastHelper = false; }
             if (string.IsNullOrWhiteSpace(rewrite)) return prompt;
             rewrite = rewrite.Trim().Trim('"');
             if (toTags) rewrite = string.Join(", ", UniqueTags(rewrite));

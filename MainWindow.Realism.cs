@@ -18,13 +18,17 @@ public partial class MainWindow
     static readonly string[] RealismTags = { "(photorealistic:1.5)", "(realistic:1.4)", "(raw photo:1.2)", "(realistic skin texture:1.2)", "skin pores", "natural lighting", "film grain" };
     static readonly string[] RealismTagsNegative = { "anime", "cartoon", "illustration", "drawing", "painting", "2d", "cel shading", "cgi", "3d render", "plastic skin", "airbrushed", "smooth skin", "doll", "semi-realistic" };
     static readonly string[] PonyRealismNegative = { "source_anime", "source_cartoon", "source_pony", "source_furry" };
-    static readonly string[] AnimeRealismTags = { "(realistic:1.4)", "(photorealistic:1.15)", "(realistic skin texture:1.15)", "skin pores", "natural lighting", "film grain" };
-    static readonly string[] AnimeRealismNegative = { "cgi", "3d render", "plastic skin", "airbrushed", "flat color" };
+    // anime models: realistic anime, not a photo (a hard push to photo melts them): real shading on the drawing, glossy and wet surfaces
+    // that catch light, skin with depth, and fine detail everywhere
+    static readonly string[] AnimeRealismTags = { "(realistic:1.3)", "(2.5d:1.2)", "(realistic shading:1.3)", "(shiny skin:1.2)", "specular highlights", "realistic wet reflections",
+        "subsurface scattering", "(detailed skin texture:1.2)", "ray tracing", "volumetric lighting", "(intricate details:1.2)", "depth of field" };
+    static readonly string[] AnimeRealismNegative = { "flat color", "flat shading", "plastic skin", "airbrushed", "lowres", "simple shading" };
     // sentence models also get a short opener: what comes first sets the medium (three words don't crowd out who's in the picture)
     const string RealismOpener = "Ultra-realistic RAW photograph: ";
     const string RealismSentence = "Photorealistic photograph with true-to-life skin, visible pores and fine texture, natural light with real shadows and subtle film grain, not airbrushed, no illustration, CGI or plastic look.";
     static readonly string[] RealismSentenceNegative = { "illustration", "anime", "cartoon", "painting", "cgi", "3d render", "plastic skin", "waxy skin", "airbrushed", "smooth skin", "doll" };
-    const string AnimeRealismSentence = "Realistic rendering with lifelike skin, visible pores, natural light, real shadows and subtle film grain.";
+    const string AnimeRealismSentence = "Rendered as realistic anime with real shading: glossy skin with specular highlights, convincing wet reflections, subsurface light in the skin, " +
+        "ray-traced lighting with volumetric light and deep, intricate detail.";
 
     // the strongest lever there is: a realism LoRA made for this kind of model, when one is installed and none of them is on yet.
     // Looked up by name (the user's own files), first match wins; the strength is each one's maker's middle.

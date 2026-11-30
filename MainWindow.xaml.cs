@@ -815,7 +815,9 @@ public partial class MainWindow : Window
             finally { writing = false; EnhanceBtn.IsEnabled = OrganizeBtn.IsEnabled = DescribeFileBtn.IsEnabled = DescribePasteBtn.IsEnabled = true; }
         }
         string te = qwenTe, teType = "qwen_image", plainSystem = system;
-        if (!plainHelper && settings.HelperModel == HelperFast && kreaTe != null) (te, teType) = (kreaTe, "krea2");
+        // the 4B writer: the one picked in Settings, and always for Smart prompts' rewrites (the 8B on a 6 GB card pushed the
+        // picture model out of memory, so the picture after a rewrite loaded from scratch); an uncensored copy when there is one
+        if ((fastHelper || !plainHelper && settings.HelperModel == HelperFast) && Writer4B is string fast) (te, teType) = (fast, "krea2");
         int plainMax = maxTokens;
         if (!plainHelper) MossHelper(prompt, png, ref te, ref teType, ref system, ref maxTokens);
         if (!ready || te == null) { Note("This needs ComfyUI running and the Qwen-Image 2.1 text encoder.", true); return null; }
