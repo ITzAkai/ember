@@ -631,8 +631,10 @@ public partial class MainWindow
             (model, clip, vae) = (Link("4", 0), Link("4", 1), Link("4", 2));
         }
         var words = prompt + (looks is { Length: > 0 } ? ", " + looks : "");        // looks: what the reference character looks like
+        if (!plain) words = Precise(words);                     // before the style, which would bury the order in its own words
         var rawPrompt = plain ? words : CurrentStyle.Apply(words);
         var activeLoras = plain ? new List<(string, double)>() : AllActiveLoras(rawPrompt, out rawPrompt);
+        if (!plain) rawPrompt = WithRealism(rawPrompt);          // after the LoRA tags come out, so it ends the prompt
 
         int loraNo = 1;
         foreach (var (loraName, strength) in activeLoras)
@@ -643,7 +645,10 @@ public partial class MainWindow
         }
 
         g["6"] = Node("CLIPTextEncode", new() { ["text"] = rawPrompt, ["clip"] = clip });
-        g["7"] = Node("CLIPTextEncode", new() { ["text"] = Flux ? "" : string.Join(", ", new[] { negative, CurrentStyle.NegativeFor(AnimeModel), Anima ? AnimaNegative : "" }.Where(t => t != "")), ["clip"] = clip.DeepClone() });
+        var negatives = string.Join(", ", new[] { negative, CurrentStyle.NegativeFor(AnimeModel) }.Where(t => t != ""));
+        var realismNegative = plain ? "" : RealismNegativeFor(negatives);
+        if (!plain) (negatives, realismNegative) = (WithoutConflicts(negatives, rawPrompt), WithoutConflicts(realismNegative, rawPrompt));
+        g["7"] = Node("CLIPTextEncode", new() { ["text"] = Flux ? "" : string.Join(", ", new[] { negatives, realismNegative, Anima ? AnimaNegative : "" }.Where(t => t != "")), ["clip"] = clip.DeepClone() });
         g["3"] = Node("KSampler", new()
         {
             ["seed"] = seed, ["steps"] = Steps, ["cfg"] = CfgSlider.Value,

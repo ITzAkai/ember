@@ -106,10 +106,11 @@ public partial class MainWindow
         var model = (string)ModelBox.SelectedItem;
         var size = Picked(VideoSizeGroup).Split('x');
         int frames = Math.Min(81, int.Parse(Picked(LengthGroup))), steps = Steps;      // Wan: 5 s at most
-        var rawPrompt = CurrentStyle.Apply(PromptBox.Text.Trim());
+        var rawPrompt = CurrentStyle.Apply(Precise(PromptBox.Text.Trim()));
         var activeLoras = AllActiveLoras(rawPrompt, out rawPrompt);
-        var prompt = WithCamera(rawPrompt);
+        var prompt = WithRealism(WithCamera(rawPrompt));
         var negative = string.Join(", ", new[] { NegativeBox.Text.Trim(), CurrentStyle.Negative }.Where(t => t != ""));
+        negative = WithoutConflicts(string.Join(", ", new[] { negative, RealismNegativeFor(negative) }.Where(t => t != "")), prompt);
         double cfg = CfgSlider.Value;
         string sampler = (string)SamplerBox.SelectedItem, scheduler = (string)SchedulerBox.SelectedItem;
         await Enqueue(1, async job =>

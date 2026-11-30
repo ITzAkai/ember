@@ -229,6 +229,8 @@ public partial class MainWindow : Window
         CfgSlider.Value = settings.Cfg;
         SeedBox.Text = settings.Seed.ToString();
         RandomSeed.IsChecked = settings.RandomSeed;
+        RealismSwitch.IsChecked = settings.MaxRealism;
+        PreciseSwitch.IsChecked = settings.PrecisePrompts;
         StrengthSlider.Value = settings.Strength;
 
         LoraRowsPanel.Children.Clear();
@@ -281,6 +283,8 @@ public partial class MainWindow : Window
         settings.Scheduler = SchedulerBox.SelectedItem as string ?? settings.Scheduler;
         if (long.TryParse(SeedBox.Text, out var seed)) settings.Seed = seed;
         settings.RandomSeed = RandomSeed.IsChecked == true;
+        settings.MaxRealism = RealismOn;
+        settings.PrecisePrompts = PreciseOn;
         settings.Strength = StrengthSlider.Value;
         settings.Style = Picked(StyleGroup);
 
@@ -614,8 +618,9 @@ public partial class MainWindow : Window
         if (m?.Prompt == null) return;
         var saved = m.Negative;                                  // Anima's own quality negative is added again when it's made
         if (saved != null && (saved == AnimaNegative || saved.EndsWith(", " + AnimaNegative))) saved = saved[..Math.Max(0, saved.Length - AnimaNegative.Length - 2)];
-        var (prompt, negative, style) = StylePreset.Unwrap(m.Prompt, saved);
-        PromptBox.Text = prompt;
+        var (prompt, negative, style, realism) = UnwrapAll(m.Prompt, saved);
+        if (realism) RealismSwitch.IsChecked = true;
+        PromptBox.Text = StripPrecise(prompt);
         if (negative != null) NegativeBox.Text = negative;
         Pick(StyleGroup, style.Key, "none");
     }
@@ -786,13 +791,13 @@ public partial class MainWindow : Window
 
     // ComfyUI's TextGenerate with Qwen3-VL 8B, looking at a picture too when given one.
     // Returns the checked answer, or null after saying why not.
-    async Task<string> AskTextModel(string prompt, string system, byte[] png, string waiting, int maxTokens = 200)
+    async Task<string> AskTextModel(string prompt, string system, byte[] png, string waiting, int maxTokens = 200, double temperature = 0.7)
     {
         // a chosen Ollama model handles text-only requests; anything with a picture needs Qwen3-VL's eyes
         if (png == null && settings.HelperModel?.StartsWith("Ollama: ") == true && !writing)
         {
             writing = true;
-            EnhanceBtn.IsEnabled = DescribeFileBtn.IsEnabled = DescribePasteBtn.IsEnabled = false;
+            EnhanceBtn.IsEnabled = OrganizeBtn.IsEnabled = DescribeFileBtn.IsEnabled = DescribePasteBtn.IsEnabled = false;
             Note(waiting);
             try
             {
@@ -801,7 +806,7 @@ public partial class MainWindow : Window
                 return answer;
             }
             catch (Exception ex) { Note("Ollama couldn't write it (" + ex.Message + "). Is Ollama still running?", true); return null; }
-            finally { writing = false; EnhanceBtn.IsEnabled = DescribeFileBtn.IsEnabled = DescribePasteBtn.IsEnabled = true; }
+            finally { writing = false; EnhanceBtn.IsEnabled = OrganizeBtn.IsEnabled = DescribeFileBtn.IsEnabled = DescribePasteBtn.IsEnabled = true; }
         }
         string te = qwenTe, teType = "qwen_image", plainSystem = system;
         if (!plainHelper && settings.HelperModel == HelperFast && kreaTe != null) (te, teType) = (kreaTe, "krea2");
@@ -810,7 +815,7 @@ public partial class MainWindow : Window
         if (!ready || te == null) { Note("This needs ComfyUI running and the Qwen-Image 2.1 text encoder.", true); return null; }
         if (writing) return null;
         writing = true;
-        EnhanceBtn.IsEnabled = DescribeFileBtn.IsEnabled = DescribePasteBtn.IsEnabled = false;
+        EnhanceBtn.IsEnabled = OrganizeBtn.IsEnabled = DescribeFileBtn.IsEnabled = DescribePasteBtn.IsEnabled = false;
         Note(waiting + " The first time takes about 30 s.");
         string local = null;
         try
@@ -818,7 +823,7 @@ public partial class MainWindow : Window
             var gen = new JsonObject
             {
                 ["clip"] = Link("1", 0), ["prompt"] = prompt, ["max_length"] = maxTokens, ["system_prompt"] = system,
-                ["sampling_mode"] = "on", ["sampling_mode.temperature"] = 0.7, ["sampling_mode.top_k"] = 64, ["sampling_mode.top_p"] = 0.95,
+                ["sampling_mode"] = "on", ["sampling_mode.temperature"] = temperature, ["sampling_mode.top_k"] = 64, ["sampling_mode.top_p"] = 0.95,
                 ["sampling_mode.min_p"] = 0.05, ["sampling_mode.repetition_penalty"] = 1.05, ["sampling_mode.seed"] = Random.Shared.NextInt64(1L << 48),
             };
             var g = new JsonObject
@@ -858,11 +863,11 @@ public partial class MainWindow : Window
         {
             if (local != null) try { File.Delete(local); } catch { }
             writing = false;
-            EnhanceBtn.IsEnabled = DescribeFileBtn.IsEnabled = DescribePasteBtn.IsEnabled = true;
+            EnhanceBtn.IsEnabled = OrganizeBtn.IsEnabled = DescribeFileBtn.IsEnabled = DescribePasteBtn.IsEnabled = true;
         }
         // a swapped-in text encoder refused: ask the usual helper instead
         plainHelper = true;
-        try { return await AskTextModel(prompt, plainSystem, png, waiting, plainMax); }
+        try { return await AskTextModel(prompt, plainSystem, png, waiting, plainMax, temperature); }
         finally { plainHelper = false; }
     }
 

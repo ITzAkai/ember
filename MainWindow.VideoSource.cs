@@ -263,9 +263,9 @@ public partial class MainWindow
         if (use is "swap" or "pose" or "outline") { frames = Math.Max(22, Math.Min(PartFrames, (int)((info.Seconds - from0) * 24))); while (frames % 17 != 5) frames--; }
         if (use == "reference") frames = Math.Min(frames, PartFrames);
         var parts = use is null or "extend" ? PartsFor(frames, use == "extend") : new List<int> { frames };
-        var rawPrompt = CurrentStyle.Apply(PromptBox.Text.Trim());
+        var rawPrompt = CurrentStyle.Apply(Precise(PromptBox.Text.Trim()));
         var activeLoras = AllActiveLoras(rawPrompt, out rawPrompt).ToList();
-        var prompt = WithCamera(rawPrompt);
+        var prompt = WithRealism(WithCamera(rawPrompt));
         if (use == "swap")
         {
             // the wording of the Character Swap LoRA's own example workflow; the prompt, if any, says who is replaced ("the man on the left")
@@ -280,6 +280,7 @@ public partial class MainWindow
         var (start, end, from, character) = (use is null ? startPicture : null, use is null or "pose" or "outline" ? endPicture : null, startName, characterPicture);
         double motion = MotionSlider.Value;
         var negative = string.Join(", ", new[] { NegativeBox.Text.Trim(), CurrentStyle.Negative }.Where(t => t != ""));
+        negative = WithoutConflicts(string.Join(", ", new[] { negative, RealismNegativeFor(negative) }.Where(t => t != "")), prompt);
         double cfg = CfgSlider.Value;
         string sampler = (string)SamplerBox.SelectedItem, scheduler = (string)SchedulerBox.SelectedItem;
         string te = TeFor("minimax_h3"), vae = VaeFor("minimax_h3"), audioVae = h3AudioVae, patch = ControlPatch;

@@ -554,32 +554,59 @@ public partial class MainWindow
         {
             Directory.CreateDirectory(Path.GetDirectoryName(dest));
             using var client = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
-            var url = IsCivitai(new Uri(m.Url)) ? await CivitaiFileUrl(m.Url, cts.Token) : m.Url;
-            using var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cts.Token);
-            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-                throw new Exception("the site wants you to sign in for this file; download it in your browser instead");
-            response.EnsureSuccessStatusCode();
-            long total = response.Content.Headers.ContentLength ?? m.Size;
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             var clock = Stopwatch.StartNew();
             var shown = TimeSpan.Zero;
-            long done = 0;
-            await using (var from = await response.Content.ReadAsStreamAsync(cts.Token))
+            long done = 0, total = 0;
             await using (var to = File.Create(part))
             {
                 var buf = new byte[1 << 20];
-                int n;
-                while ((n = await from.ReadAsync(buf, cts.Token)) > 0)
+                // a connection that breaks off mid-file (common on long downloads) carries on from where it stopped, as in DownloadFile
+                for (int tries = 0; ; tries++)
                 {
-                    await to.WriteAsync(buf.AsMemory(0, n), cts.Token);
-                    hash.AppendData(buf, 0, n);
-                    done += n;
-                    if (clock.Elapsed - shown > TimeSpan.FromMilliseconds(300) && total > 0 && downloadUi.TryGetValue(m, out var ui))
+                    try
                     {
-                        shown = clock.Elapsed;
-                        double speed = done / Math.Max(0.1, clock.Elapsed.TotalSeconds);
-                        ui.Bar.Value = (double)done / total;
-                        ui.Text.Text = $"{Size(done)} of {Size(total)} · {done * 100 / total}% · {Size((long)speed)}/s · {TimeLeft(TimeSpan.FromSeconds(Math.Max(0, total - done) / Math.Max(1, speed)))} left";
+                        // Civitai's storage links are signed and expire, so every try asks for a fresh one
+                        var url = IsCivitai(new Uri(m.Url)) ? await CivitaiFileUrl(m.Url, cts.Token) : m.Url;
+                        using var req = new HttpRequestMessage(HttpMethod.Get, url);
+                        if (done > 0) req.Headers.Range = new(done, null);
+                        using var response = await client.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cts.Token);
+                        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+                            throw new Exception("the site wants you to sign in for this file; download it in your browser instead");
+                        response.EnsureSuccessStatusCode();
+                        // a server that sends the whole file again instead of the rest: start over, so nothing is written twice
+                        if (done > 0 && (response.StatusCode != HttpStatusCode.PartialContent || response.Content.Headers.ContentRange?.From != done))
+                        {
+                            done = 0;
+                            to.SetLength(0);
+                            to.Position = 0;
+                            hash.GetHashAndReset();
+                        }
+                        if (done == 0) total = response.Content.Headers.ContentLength ?? m.Size;
+                        await using var from = await response.Content.ReadAsStreamAsync(cts.Token);
+                        int n;
+                        while ((n = await from.ReadAsync(buf, cts.Token)) > 0)
+                        {
+                            await to.WriteAsync(buf.AsMemory(0, n), cts.Token);
+                            hash.AppendData(buf, 0, n);
+                            done += n;
+                            tries = 0;
+                            if (clock.Elapsed - shown > TimeSpan.FromMilliseconds(300) && total > 0 && downloadUi.TryGetValue(m, out var ui))
+                            {
+                                shown = clock.Elapsed;
+                                double speed = done / Math.Max(0.1, clock.Elapsed.TotalSeconds);
+                                ui.Bar.Value = (double)done / total;
+                                ui.Text.Text = $"{Size(done)} of {Size(total)} · {done * 100 / total}% · {Size((long)speed)}/s · {TimeLeft(TimeSpan.FromSeconds(Math.Max(0, total - done) / Math.Max(1, speed)))} left";
+                            }
+                        }
+                        if (total > 0 && done < total) throw new IOException("the connection broke off");
+                        break;
+                    }
+                    catch (Exception ex) when ((ex is IOException || ex is HttpRequestException { StatusCode: null or >= HttpStatusCode.InternalServerError })
+                                               && !cts.IsCancellationRequested && tries < 5)
+                    {
+                        if (downloadUi.TryGetValue(m, out var ui)) ui.Text.Text = $"{Size(done)} so far · the connection broke off, carrying on…";
+                        await Task.Delay(3000, cts.Token);
                     }
                 }
             }

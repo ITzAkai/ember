@@ -39,6 +39,7 @@ public class ModelProfile
     public int? CustomHeight { get; set; }
     public bool? RandomSeed { get; set; }
     public long? Seed { get; set; }
+    public bool? MaxRealism { get; set; }
 }
 
 public partial class MainWindow
@@ -117,6 +118,7 @@ public partial class MainWindow
         tab.CustomHeight = int.TryParse(CustomH.Text, out var h) ? h : null;
         tab.RandomSeed = RandomSeed.IsChecked == true;
         tab.Seed = long.TryParse(SeedBox.Text, out var seed) ? seed : null;
+        tab.MaxRealism = RealismOn;
     }
 
     // the tab's own options, after Apply has set the model's settings; what an older tab doesn't have stays as it is
@@ -130,6 +132,7 @@ public partial class MainWindow
         if (tab.CustomHeight is int h) CustomH.Text = h.ToString();
         if (tab.RandomSeed is bool random) RandomSeed.IsChecked = random;
         if (tab.Seed is long seed) SeedBox.Text = seed.ToString();
+        if (tab.MaxRealism is bool realism) RealismSwitch.IsChecked = realism;
         var own = ProfileOf(tab.Model);
         // a tab saved with the automatic part holds null: that's a choice too (only tabs from before prompts were saved leave it alone)
         if (tab.TextEncoder != null || tab.Prompt != null) own.TextEncoder = tab.TextEncoder;

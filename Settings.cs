@@ -39,6 +39,8 @@ public class Settings
     public string Scheduler { get; set; } = "karras";
     public long Seed { get; set; }
     public bool RandomSeed { get; set; } = true;
+    public bool MaxRealism { get; set; }                         // photo-look words added when a picture is made (MainWindow.Realism.cs)
+    public bool PrecisePrompts { get; set; } = true;             // the prompt tidied on its way to the model (MainWindow.Precision.cs)
     public double Strength { get; set; } = 0.6;
     public HashSet<string> Favorites { get; set; } = new();     // file names in output/forge
     public int CardSize { get; set; } = 250;                     // gallery picture width to aim for (Ctrl+scroll)
@@ -53,6 +55,7 @@ public class Settings
     public double LoraStrength { get; set; } = 0.8;
     public List<LoraItemSetting> SavedLoras { get; set; } = new();
     public Dictionary<string, List<LoraItemSetting>> LorasByFamily { get; set; } = new();   // "krea2", "qwen_image", "wan", "sdxl" -> its rows
+    public List<LoraSet> LoraSets { get; set; } = new();                                    // named LoRA sets, each for one kind of model
     public bool InpaintEdits { get; set; }                       // painted edits and Expand use the inpainting model, if installed (Remove always does)
     public bool OwnModelEditsSet { get; set; }
     public bool SharpPreviewAll { get; set; }                    // sharp live preview on every model (Qwen and Krea 2 always get it)

@@ -320,6 +320,13 @@
                     <TextBlock x:Name="EnhanceText" Text="Improve prompt" VerticalAlignment="Center"/>
                   </StackPanel>
                 </Button>
+                <Button x:Name="OrganizeBtn" Style="{StaticResource Ghost}" Height="28" Padding="12,0" Margin="8,0,0,0" Click="Organize_Click"
+                        ToolTip="Put your prompt in a clear order and take out repeats, keeping every detail: written by the local Qwen model" AutomationProperties.Name="Organize prompt">
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE8CB;" FontFamily="{StaticResource Icons}" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <TextBlock x:Name="OrganizeText" Text="Organize" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </Button>
               </DockPanel>
               </StackPanel>
               <StackPanel x:Name="NegativeArea" Visibility="{Binding IsChecked, ElementName=NegativeToggle, Converter={StaticResource BoolVis}}">
@@ -534,6 +541,12 @@
                   <Ellipse Width="7" Height="7" Margin="6,0,0,0" VerticalAlignment="Center" Visibility="{Binding Visibility, ElementName=QualityDot}" Fill="{Binding Fill, ElementName=QualityDot}"/>
                 </StackPanel>
               </Button>
+              <CheckBox x:Name="PreciseSwitch" Style="{StaticResource Switch}" Foreground="{DynamicResource Ink}" FontSize="13" Content="Precise prompts"
+                        VerticalAlignment="Center" Margin="4,0,12,8" Checked="Precise_Changed" Unchecked="Precise_Changed"
+                        ToolTip="Tidies the prompt on its way to the model, without changing the prompt box: adds 1boy/1girl when a man and a woman are described, puts quality tags and the people count first, sends repeats once, and takes words you asked for out of the negative. Takes no time."/>
+              <CheckBox x:Name="RealismSwitch" Style="{StaticResource Switch}" Foreground="{DynamicResource Ink}" FontSize="13" Content="Max realism"
+                        VerticalAlignment="Center" Margin="0,0,0,8" Checked="Realism_Changed" Unchecked="Realism_Changed"
+                        ToolTip="Adds photo-look words (skin texture, natural light, film grain) when the picture is made, without changing the prompt box. Words already in your prompt aren't added twice. Gentler on anime models, where a hard push to photo melts bodies."/>
               </WrapPanel>
               <Popup x:Name="SizePopup" PlacementTarget="{Binding ElementName=SizeChip}" Placement="Bottom" VerticalOffset="6" StaysOpen="False"
                      AllowsTransparency="True" PopupAnimation="Fade">
@@ -889,6 +902,8 @@
                     <Button DockPanel.Dock="Right" Style="{StaticResource IconBtn}" Width="26" Height="26" Margin="6,0,0,0" FontSize="12" Content="&#xE72C;" Tag="loras"
                             Click="ResetSection_Click" ToolTip="Turn every LoRA off" AutomationProperties.Name="Reset LoRAs"/>
                     <Button DockPanel.Dock="Right" Content="+ Add LoRA" Style="{StaticResource Ghost}" Padding="8,3" FontSize="11" Click="AddLoraRow_Click" ToolTip="Add another LoRA to use multiple LoRAs together" AutomationProperties.Name="Add LoRA"/>
+                    <Button DockPanel.Dock="Right" Content="Sets" Style="{StaticResource Ghost}" Padding="8,3" FontSize="11" Margin="0,0,6,0" Click="LoraSets_Click"
+                            ToolTip="Save the LoRAs on screen as a named set, or load a set saved for this kind of model (it shows for every model of the same kind)" AutomationProperties.Name="LoRA sets"/>
                     <Ellipse x:Name="LoraDot" DockPanel.Dock="Right" Width="9" Height="9" Margin="8,0,0,0" VerticalAlignment="Center" Fill="{DynamicResource Ok}"/>
                     <TextBlock Text="Each at its own strength" TextTrimming="CharacterEllipsis" Style="{StaticResource Note}" VerticalAlignment="Center"/>
                   </DockPanel>
