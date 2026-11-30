@@ -30,6 +30,8 @@
       <GradientStop Color="#F79A42" Offset="1"/>
     </LinearGradientBrush>
     <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI</FontFamily>
+    <!-- the side of a rail item its ember bar is on: the side facing the picture (MainWindow.ApplyPanelSide flips it) -->
+    <HorizontalAlignment x:Key="RailBarSide">Left</HorizontalAlignment>
     <SolidColorBrush x:Key="Danger" Color="#EF6B5D"/>
     <SolidColorBrush x:Key="Ok" Color="#5BC98B"/>
     <FontFamily x:Key="Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
@@ -254,7 +256,7 @@
           <ControlTemplate TargetType="RadioButton">
             <Grid Background="Transparent">
               <Border x:Name="B" CornerRadius="12" Margin="8,2" Background="Transparent" BorderBrush="Transparent" BorderThickness="1"/>
-              <Border x:Name="Bar" Width="3" CornerRadius="1.5" HorizontalAlignment="Left" Margin="0,12" Background="{DynamicResource Accent}" Visibility="Hidden"/>
+              <Border x:Name="Bar" Width="3" CornerRadius="1.5" HorizontalAlignment="{DynamicResource RailBarSide}" Margin="0,12" Background="{DynamicResource Accent}" Visibility="Hidden"/>
               <StackPanel VerticalAlignment="Center">
                 <ContentPresenter x:Name="Icon" HorizontalAlignment="Center"/>
                 <TextBlock x:Name="Label" Text="{Binding Path=(AutomationProperties.Name), RelativeSource={RelativeSource TemplatedParent}}" FontFamily="{StaticResource UiFont}"

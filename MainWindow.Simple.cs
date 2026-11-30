@@ -3,12 +3,34 @@
 // set in a hidden part (a tab's steps, a booster, a reference) still applies, exactly as before.
 // Each part hidden here has a wrapper of its own or no other code that shows or hides it, so the two never fight.
 using System.Windows;
+using System.Windows.Controls;
 
 namespace ImageForge;
 
 public partial class MainWindow
 {
     bool AdvancedOn => AdvancedModeSwitch?.IsChecked == true;
+
+    // which side the settings panel and the menu rail are on (Settings > Layout); the rail's ember bar faces the picture either way
+    void ApplyPanelSide()
+    {
+        bool right = settings.PanelOnRight;
+        Grid.SetColumn(PanelHost, right ? 2 : 0);
+        Grid.SetColumn(RailHost, right ? 0 : 2);
+        LeftColumn.Width = new GridLength(right ? 72 : 360);
+        RightColumn.Width = new GridLength(right ? 360 : 72);
+        PanelHost.BorderThickness = right ? new Thickness(1, 0, 0, 0) : new Thickness(0, 0, 1, 0);
+        RailHost.BorderThickness = right ? new Thickness(0, 0, 1, 0) : new Thickness(1, 0, 0, 0);
+        Application.Current.Resources["RailBarSide"] = right ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        if (PanelRightSwitch != null) PanelRightSwitch.IsChecked = right;
+    }
+
+    void PanelSide_Click(object sender, RoutedEventArgs e)
+    {
+        settings.PanelOnRight = PanelRightSwitch.IsChecked == true;
+        settings.Save();
+        ApplyPanelSide();
+    }
 
     void AdvancedMode_Changed(object sender, RoutedEventArgs e) => ShowAdvanced();
 

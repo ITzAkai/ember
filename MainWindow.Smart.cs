@@ -23,12 +23,19 @@ public partial class MainWindow
 
     bool SmartOn => SmartSwitch?.IsChecked == true;
 
-    // true: write it as tags; false: as sentences; null: it's already the model's kind (or too short to tell)
-    bool? SmartTarget(string words)
+    // a short idea also gets what a good picture needs around it; who's in it and what they do stay exactly as asked
+    const string ExpandShort = " The user's idea is short: also add the details a strong picture needs that fit it (setting details, lighting, framing, mood, image quality), " +
+        "without changing or adding people, what they look like or what they are doing.";
+
+    // what Smart prompts does with these words: write them as tags or as sentences, and whether to fill out a short idea; null: leave as written
+    (bool Tags, bool Expand)? SmartTarget(string words)
     {
-        if (words.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length < 4) return null;
+        int count = Tags(words).Where(t => !QualityTag.IsMatch(TagKey(t))).Sum(t => t.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length);
+        if (count == 0) return null;
+        bool expand = count <= 12;
         bool tags = IsTagPrompt(words);
-        return TagModel ? (tags ? null : true) : (tags ? false : null);
+        if (TagModel ? !tags || expand : tags || expand) return (TagModel, expand);
+        return null;
     }
 
     // the prompt in the model's kind of words: as written when that's already so, when Smart prompts is off, or when the rewrite fails
@@ -37,16 +44,20 @@ public partial class MainWindow
         if (!SmartOn) return prompt;
         var loras = string.Join(" ", LoraTag.Matches(prompt).Select(m => m.Value));
         var words = LoraTag.Replace(prompt, "").Trim().Trim(',').Trim();
-        if (SmartTarget(words) is not bool toTags) return prompt;
-        var key = (toTags ? "tags|" : "sentences|") + words;
+        if (SmartTarget(words) is not var (toTags, expand)) return prompt;
+        var key = (toTags ? "tags|" : "sentences|") + (expand ? "full|" : "") + words;
         if (!smartRewrites.TryGetValue(key, out var rewrite))
         {
             plainHelper = true;         // the plain helper: MOSS-Image's would write a caption of its own
             try
             {
-                rewrite = await AskTextModel(words, toTags ? ToTagsSystem : ToSentencesSystem, null,
-                    toTags ? "Smart prompts: writing your prompt as tags, which this model follows best…" : "Smart prompts: writing your tags as a description, which this model follows best…",
-                    maxTokens: 350, temperature: 0.2);
+                // the "as written" systems also turn tags into tags (or sentences into sentences): only filling out is new then
+                var system = (toTags ? ToTagsSystem : ToSentencesSystem).Replace("Convert the user's picture description into", "Write the user's picture idea as")
+                    .Replace("Rewrite the user's comma-separated image tags as", "Write the user's picture idea as") + (expand ? ExpandShort : "");
+                rewrite = await AskTextModel(words, system, null,
+                    expand ? "Smart prompts: filling out your idea for this model…" : toTags ? "Smart prompts: writing your prompt as tags, which this model follows best…"
+                        : "Smart prompts: writing your tags as a description, which this model follows best…",
+                    maxTokens: 350, temperature: expand ? 0.5 : 0.2);
             }
             finally { plainHelper = false; }
             if (string.IsNullOrWhiteSpace(rewrite)) return prompt;
@@ -64,6 +75,7 @@ public partial class MainWindow
     void Smart_ToolTipOpening(object sender, System.Windows.Controls.ToolTipEventArgs e) =>
         SmartSwitch.ToolTip = "Rewrites a prompt that's in the wrong kind of words for the model, without changing the prompt box: sentences become tags for " +
             "SDXL, Pony, Illustrious and Anima models; tags become sentences for FLUX, Krea 2, Qwen-Image and MOSS-Image. Every detail is kept. " +
+            "A short idea (12 words or fewer) is also filled out with setting, lighting and framing; who's in it and what they do stay as you wrote. " +
             "The local text model writes it, so the first picture of a new prompt takes a little longer; the same prompt is rewritten once." +
             (lastSmart == null ? "" : "\n\nLast rewrite: " + lastSmart);
 }

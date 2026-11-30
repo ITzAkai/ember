@@ -233,6 +233,7 @@ public partial class MainWindow : Window
         PreciseSwitch.IsChecked = settings.PrecisePrompts;
         AdvancedModeSwitch.IsChecked = settings.AdvancedMode;
         SmartSwitch.IsChecked = settings.SmartPrompts;
+        ApplyPanelSide();
         ShowAdvanced();
         StrengthSlider.Value = settings.Strength;
 
