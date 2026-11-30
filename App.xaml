@@ -3,21 +3,33 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              StartupUri="MainWindow.xaml">
   <Application.Resources>
-    <!-- palette: graphite surfaces, one amber accent -->
-    <SolidColorBrush x:Key="Bg" Color="#0F1013"/>
-    <SolidColorBrush x:Key="Surface" Color="#16171B"/>
-    <SolidColorBrush x:Key="Raised" Color="#1E2025"/>
-    <SolidColorBrush x:Key="Raised2" Color="#2A2D34"/>
-    <SolidColorBrush x:Key="Field" Color="#111215"/>
-    <SolidColorBrush x:Key="Line" Color="#26292F"/>
-    <SolidColorBrush x:Key="LineStrong" Color="#383C44"/>
-    <SolidColorBrush x:Key="Ink" Color="#ECEDF0"/>
-    <SolidColorBrush x:Key="Soft" Color="#C3C7CF"/>
-    <SolidColorBrush x:Key="Muted" Color="#8D929C"/>
-    <SolidColorBrush x:Key="Faint" Color="#5F646E"/>
-    <SolidColorBrush x:Key="Accent" Color="#F0A04B"/>
-    <SolidColorBrush x:Key="AccentHover" Color="#F6B467"/>
+    <!-- palette: layered blue-black surfaces (the canvas deepest, so pictures pop), one ember accent kept for what matters -->
+    <SolidColorBrush x:Key="Canvas" Color="#0A0B0F"/>
+    <SolidColorBrush x:Key="Bg" Color="#0E1015"/>
+    <SolidColorBrush x:Key="Surface" Color="#151821"/>
+    <SolidColorBrush x:Key="Raised" Color="#1C2029"/>
+    <SolidColorBrush x:Key="Raised2" Color="#262B36"/>
+    <SolidColorBrush x:Key="Field" Color="#0F1117"/>
+    <SolidColorBrush x:Key="Line" Color="#20242E"/>
+    <SolidColorBrush x:Key="LineStrong" Color="#323846"/>
+    <SolidColorBrush x:Key="Ink" Color="#F2F3F6"/>
+    <SolidColorBrush x:Key="Soft" Color="#C8CCD6"/>
+    <SolidColorBrush x:Key="Muted" Color="#959CAA"/>
+    <SolidColorBrush x:Key="Faint" Color="#626977"/>
+    <SolidColorBrush x:Key="Accent" Color="#F59A3C"/>
+    <SolidColorBrush x:Key="AccentHover" Color="#FFB25E"/>
     <SolidColorBrush x:Key="AccentInk" Color="#1E1307"/>
+    <SolidColorBrush x:Key="AccentSoft" Color="#26F59A3C"/>
+    <!-- the Generate button: warm ember, lit from the top left -->
+    <LinearGradientBrush x:Key="AccentGlow" StartPoint="0,0" EndPoint="1,1">
+      <GradientStop Color="#FFBE6B" Offset="0"/>
+      <GradientStop Color="#F28A2E" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="AccentGlowHover" StartPoint="0,0" EndPoint="1,1">
+      <GradientStop Color="#FFCB85" Offset="0"/>
+      <GradientStop Color="#F79A42" Offset="1"/>
+    </LinearGradientBrush>
+    <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI</FontFamily>
     <SolidColorBrush x:Key="Danger" Color="#EF6B5D"/>
     <SolidColorBrush x:Key="Ok" Color="#5BC98B"/>
     <FontFamily x:Key="Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
@@ -46,7 +58,7 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="B" CornerRadius="8" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+            <Border x:Name="B" CornerRadius="10" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                     BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
             </Border>
@@ -59,15 +71,14 @@
       </Setter>
     </Style>
     <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource BtnBase}">
-      <Setter Property="Background" Value="{DynamicResource Accent}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+      <Setter Property="Background" Value="{DynamicResource AccentGlow}"/>
+      <Setter Property="BorderBrush" Value="#33FFFFFF"/>
       <Setter Property="Foreground" Value="{DynamicResource AccentInk}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="FontSize" Value="14.5"/>
       <Style.Triggers>
         <Trigger Property="IsMouseOver" Value="True">
-          <Setter Property="Background" Value="{DynamicResource AccentHover}"/>
-          <Setter Property="BorderBrush" Value="{DynamicResource AccentHover}"/>
+          <Setter Property="Background" Value="{DynamicResource AccentGlowHover}"/>
         </Trigger>
       </Style.Triggers>
     </Style>
@@ -227,39 +238,79 @@
       </Setter>
     </Style>
     <!-- the rail: icon buttons; the place you're in gets a lighter surface and the ember outline -->
+    <!-- each place on the rail has its name under its icon (AutomationProperties.Name), so nothing needs guessing; the one you're in
+         gets an ember bar on the side facing the picture and an ember icon -->
     <Style x:Key="RailItem" TargetType="RadioButton">
       <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
       <Setter Property="FontFamily" Value="{StaticResource Icons}"/>
-      <Setter Property="FontSize" Value="17"/>
-      <Setter Property="Width" Value="36"/>
-      <Setter Property="Height" Value="36"/>
-      <Setter Property="Margin" Value="0,0,0,4"/>
+      <Setter Property="FontSize" Value="18"/>
+      <Setter Property="Width" Value="68"/>
+      <Setter Property="Height" Value="56"/>
+      <Setter Property="Margin" Value="0,0,0,2"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="RadioButton">
-            <Border x:Name="B" CornerRadius="8" Background="Transparent" BorderBrush="Transparent" BorderThickness="1">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
+            <Grid Background="Transparent">
+              <Border x:Name="B" CornerRadius="12" Margin="8,2" Background="Transparent" BorderBrush="Transparent" BorderThickness="1"/>
+              <Border x:Name="Bar" Width="3" CornerRadius="1.5" HorizontalAlignment="Left" Margin="0,12" Background="{DynamicResource Accent}" Visibility="Hidden"/>
+              <StackPanel VerticalAlignment="Center">
+                <ContentPresenter x:Name="Icon" HorizontalAlignment="Center"/>
+                <TextBlock x:Name="Label" Text="{Binding Path=(AutomationProperties.Name), RelativeSource={RelativeSource TemplatedParent}}" FontFamily="{StaticResource UiFont}"
+                           FontSize="10.5" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+              </StackPanel>
+            </Grid>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="Background" Value="{DynamicResource Raised}"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="B" Property="Background" Value="{DynamicResource Raised}"/>
+                <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+                <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource Ink}"/>
+              </Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Muted}"/></Trigger>
               <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="B" Property="Background" Value="{DynamicResource Raised2}"/>
-                <Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Accent}"/>
-                <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+                <Setter TargetName="B" Property="Background" Value="{DynamicResource AccentSoft}"/>
+                <Setter TargetName="Bar" Property="Visibility" Value="Visible"/>
+                <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+                <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource Ink}"/>
+                <Setter TargetName="Label" Property="FontWeight" Value="SemiBold"/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
     </Style>
-    <Style x:Key="RailButton" TargetType="Button" BasedOn="{StaticResource IconBtn}">
-      <Setter Property="Width" Value="36"/>
-      <Setter Property="Height" Value="36"/>
+    <Style x:Key="RailButton" TargetType="Button">
+      <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+      <Setter Property="FontFamily" Value="{StaticResource Icons}"/>
       <Setter Property="FontSize" Value="16"/>
-      <Setter Property="Margin" Value="0,4,0,0"/>
+      <Setter Property="Width" Value="68"/>
+      <Setter Property="Height" Value="52"/>
+      <Setter Property="Margin" Value="0,2,0,0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Grid Background="Transparent">
+              <Border x:Name="B" CornerRadius="12" Margin="8,2" Background="Transparent"/>
+              <StackPanel VerticalAlignment="Center">
+                <ContentPresenter HorizontalAlignment="Center"/>
+                <TextBlock x:Name="Label" Text="{Binding Path=(AutomationProperties.Name), RelativeSource={RelativeSource TemplatedParent}}" FontFamily="{StaticResource UiFont}"
+                           FontSize="10.5" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+              </StackPanel>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="B" Property="Background" Value="{DynamicResource Raised}"/>
+                <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+                <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource Ink}"/>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="B" Property="Opacity" Value="0.8"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
     </Style>
     <!-- a row of rounded choices (shape, number, quality) -->
     <Style x:Key="PillHost" TargetType="Border">
@@ -434,11 +485,11 @@
     <!-- a group of controls in the left panel -->
     <Style x:Key="PanelCard" TargetType="Border">
       <Setter Property="Background" Value="{DynamicResource Surface}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+      <Setter Property="BorderBrush" Value="#0DFFFFFF"/>
       <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="12"/>
-      <Setter Property="Padding" Value="14,12,14,14"/>
-      <Setter Property="Margin" Value="0,0,0,12"/>
+      <Setter Property="CornerRadius" Value="14"/>
+      <Setter Property="Padding" Value="16,14,16,16"/>
+      <Setter Property="Margin" Value="0,0,0,10"/>
     </Style>
     <!-- a fold inside a card: its heading opens and closes it -->
     <Style x:Key="Fold" TargetType="ToggleButton">

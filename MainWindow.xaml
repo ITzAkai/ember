@@ -5,7 +5,7 @@
         Title="Ember" Width="1320" Height="860" MinWidth="980" MinHeight="640"
         WindowStartupLocation="CenterScreen" Icon="ember.ico"
         Background="{DynamicResource Bg}" Foreground="{DynamicResource Ink}"
-        FontFamily="Segoe UI" FontSize="13" UseLayoutRounding="True"
+        FontFamily="{StaticResource UiFont}" FontSize="13" UseLayoutRounding="True"
         TextOptions.TextFormattingMode="Display" PreviewKeyDown="Window_PreviewKeyDown">
   <Window.TaskbarItemInfo>
     <TaskbarItemInfo x:Name="Taskbar"/>
@@ -180,7 +180,7 @@
       <Grid.ColumnDefinitions>
         <ColumnDefinition x:Name="PanelColumn" Width="360"/>
         <ColumnDefinition/>
-        <ColumnDefinition x:Name="RailColumn" Width="52"/>
+        <ColumnDefinition x:Name="RailColumn" Width="72"/>
       </Grid.ColumnDefinitions>
 
       <!-- the rail, on the right: what you're doing (create, edit, video), the gallery, and the app's other places -->
@@ -547,11 +547,14 @@
                   <Ellipse Width="7" Height="7" Margin="6,0,0,0" VerticalAlignment="Center" Visibility="{Binding Visibility, ElementName=QualityDot}" Fill="{Binding Fill, ElementName=QualityDot}"/>
                 </StackPanel>
               </Button>
+              </WrapPanel>
+              <!-- the two prompt switches: a row of their own under the choices -->
+              <WrapPanel Margin="0,10,0,0">
               <CheckBox x:Name="PreciseSwitch" Style="{StaticResource Switch}" Foreground="{DynamicResource Ink}" FontSize="13" Content="Precise prompts"
-                        VerticalAlignment="Center" Margin="4,0,12,8" Checked="Precise_Changed" Unchecked="Precise_Changed"
+                        VerticalAlignment="Center" Margin="0,0,24,0" Checked="Precise_Changed" Unchecked="Precise_Changed"
                         ToolTip="Tidies the prompt on its way to the model, without changing the prompt box: adds 1boy/1girl when a man and a woman are described, puts quality tags and the people count first, sends repeats once, and takes words you asked for out of the negative. Takes no time."/>
               <CheckBox x:Name="RealismSwitch" Style="{StaticResource Switch}" Foreground="{DynamicResource Ink}" FontSize="13" Content="Max realism"
-                        VerticalAlignment="Center" Margin="0,0,0,8" Checked="Realism_Changed" Unchecked="Realism_Changed" ToolTipOpening="Realism_ToolTipOpening"
+                        VerticalAlignment="Center" Margin="0" Checked="Realism_Changed" Unchecked="Realism_Changed" ToolTipOpening="Realism_ToolTipOpening"
                         ToolTip="Adds photo-look words (skin texture, natural light, film grain) when the picture is made, without changing the prompt box. Words already in your prompt aren't added twice. Gentler on anime models, where a hard push to photo melts bodies."/>
               </WrapPanel>
               <Popup x:Name="SizePopup" PlacementTarget="{Binding ElementName=SizeChip}" Placement="Bottom" VerticalOffset="6" StaysOpen="False"
@@ -911,7 +914,7 @@
                     <Button DockPanel.Dock="Right" Content="Sets" Style="{StaticResource Ghost}" Padding="8,3" FontSize="11" Margin="0,0,6,0" Click="LoraSets_Click"
                             ToolTip="Save the LoRAs on screen as a named set, or load a set saved for this kind of model (it shows for every model of the same kind)" AutomationProperties.Name="LoRA sets"/>
                     <Ellipse x:Name="LoraDot" DockPanel.Dock="Right" Width="9" Height="9" Margin="8,0,0,0" VerticalAlignment="Center" Fill="{DynamicResource Ok}"/>
-                    <TextBlock Text="Each at its own strength" TextTrimming="CharacterEllipsis" Style="{StaticResource Note}" VerticalAlignment="Center"/>
+                    
                   </DockPanel>
                   <TextBox x:Name="LoraSearch" Style="{StaticResource Input}" Height="30" Padding="8,0" VerticalContentAlignment="Center" Margin="0,0,0,8"
                            Tag="Search LoRAs by name or what they do…" TextChanged="LoraSearch_TextChanged" AutomationProperties.Name="Search LoRAs"/>
@@ -1098,13 +1101,13 @@
                   <ColumnDefinition/>
                   <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <Button x:Name="GenerateBtn" Style="{StaticResource Primary}" Height="46" IsEnabled="False" Click="Generate_Click" ToolTip="Ctrl + Enter in the prompt box does the same">
+                <Button x:Name="GenerateBtn" Style="{StaticResource Primary}" Height="52" IsEnabled="False" Click="Generate_Click" ToolTip="Ctrl + Enter in the prompt box does the same">
                   <StackPanel Orientation="Horizontal">
                     <TextBlock Text="&#xE771;" FontFamily="{StaticResource Icons}" FontSize="15" VerticalAlignment="Center" Margin="0,0,10,0"/>
                     <TextBlock x:Name="GenerateText" Text="Generate" VerticalAlignment="Center"/>
                   </StackPanel>
                 </Button>
-                <Button x:Name="CancelBtn" Grid.Column="1" Style="{StaticResource Ghost}" Width="46" Height="46" Padding="0" Margin="8,0,0,0" Visibility="Collapsed"
+                <Button x:Name="CancelBtn" Grid.Column="1" Style="{StaticResource Ghost}" Width="52" Height="52" Padding="0" Margin="8,0,0,0" Visibility="Collapsed"
                         Click="Cancel_Click" ToolTip="Stop the image being made now" AutomationProperties.Name="Stop">
                   <TextBlock Text="&#xE71A;" FontFamily="{StaticResource Icons}" FontSize="14"/>
                 </Button>
@@ -1154,7 +1157,7 @@
           <RowDefinition/>
           <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <Border CornerRadius="12" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+        <Border CornerRadius="16" Background="{DynamicResource Canvas}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
           <Grid>
             <Image x:Name="CanvasImage" Margin="12" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" Cursor="Hand"
                    MouseLeftButtonDown="CanvasImage_MouseDown" AutomationProperties.Name="Canvas picture" ToolTip="Double-click for the full view"/>
@@ -1166,7 +1169,11 @@
                 <TextBlock x:Name="CanvasLiveText" Text="{Binding Progress}" HorizontalAlignment="Center" Margin="0,8,0,0" FontSize="12.5" FontWeight="SemiBold"/>
               </StackPanel>
             </Grid>
-            <TextBlock x:Name="CanvasEmpty" Style="{StaticResource Note}" HorizontalAlignment="Center" VerticalAlignment="Center" Text="Loading your pictures…"/>
+            <!-- empty canvas: a quiet ember mark over the hint (the hint's own visibility is the code's; the mark follows it) -->
+            <TextBlock Text="&#xE771;" FontFamily="{StaticResource Icons}" FontSize="34" Foreground="{DynamicResource Faint}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Margin="0,0,0,96" IsHitTestVisible="False" Visibility="{Binding Visibility, ElementName=CanvasEmpty}"/>
+            <TextBlock x:Name="CanvasEmpty" Style="{StaticResource Note}" FontSize="14" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       TextAlignment="Center" TextWrapping="Wrap" MaxWidth="520" Text="Loading your pictures…"/>
             <Border x:Name="CanvasLabel" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16" CornerRadius="6"
                     Background="{DynamicResource Raised}" BorderBrush="{DynamicResource LineStrong}" BorderThickness="1" Padding="8,3">
               <TextBlock x:Name="CanvasLabelText" Text="Start picture" FontSize="12" Foreground="{DynamicResource Soft}"/>
