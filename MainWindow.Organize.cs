@@ -52,14 +52,14 @@ public partial class MainWindow
         var words = LoraTag.Replace(original, "").Trim().Trim(',').Trim();
         bool tags = !VideoOn && (Sdxl || Anima) && IsTagPrompt(words);
         var users = tags ? UniqueTags(words) : null;
-        OrganizeText.Text = "Organizing…";
+        OrganizeText.Text = "\uE895";        // the sync icon while it works
         // a low temperature: this is sorting, not writing; and the plain helper, as MOSS-Image's swaps in instructions to write a caption
         plainHelper = true;
         string text;
         try { text = await AskTextModel(tags ? string.Join(", ", users) : words, tags ? OrganizeTagsSystem : OrganizeSentenceSystem, null,
             "Putting your prompt in order…", maxTokens: 400, temperature: 0.2); }
         finally { plainHelper = false; }
-        OrganizeText.Text = "Organize";
+        OrganizeText.Text = "\uE8CB";
         if (text == null) return;
         if (PromptBox.Text.Trim() != original) { Note("The prompt changed while organizing, so it was left as it is."); return; }
         var result = (tags ? KeepOnlyUsersTags(text, users) : text.Trim()) + (loras == "" ? "" : " " + loras);

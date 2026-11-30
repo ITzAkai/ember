@@ -14,9 +14,9 @@ public partial class MainWindow
 
     void ShowAdvanced()
     {
-        if (AdvancedExtras == null || StepsCfgGrid == null || AdvancedToggle == null || ExpertRailBtn == null) return;      // still loading
+        if (AdvancedExtras == null || AdvancedPose == null || StepsCfgGrid == null || AdvancedToggle == null || ExpertRailBtn == null) return;      // still loading
         var v = AdvancedOn ? Visibility.Visible : Visibility.Collapsed;
-        AdvancedExtras.Visibility = StepsCfgGrid.Visibility = AdvancedToggle.Visibility = ExpertRailBtn.Visibility = v;
+        AdvancedExtras.Visibility = AdvancedPose.Visibility = StepsCfgGrid.Visibility = AdvancedToggle.Visibility = ExpertRailBtn.Visibility = v;
         if (!AdvancedOn) AdvancedToggle.IsChecked = false;          // an open More settings drawer closes with it
         if (settings != null) settings.AdvancedMode = AdvancedOn;
     }

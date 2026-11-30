@@ -324,12 +324,9 @@
                     <TextBlock x:Name="EnhanceText" Text="Improve prompt" VerticalAlignment="Center"/>
                   </StackPanel>
                 </Button>
-                <Button x:Name="OrganizeBtn" Style="{StaticResource Ghost}" Height="28" Padding="12,0" Margin="8,0,0,0" Click="Organize_Click"
-                        ToolTip="Put your prompt in a clear order and take out repeats, keeping every detail: written by the local Qwen model" AutomationProperties.Name="Organize prompt">
-                  <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="&#xE8CB;" FontFamily="{StaticResource Icons}" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                    <TextBlock x:Name="OrganizeText" Text="Organize" VerticalAlignment="Center"/>
-                  </StackPanel>
+                <Button x:Name="OrganizeBtn" Style="{StaticResource Ghost}" Width="32" Height="28" Padding="0" Margin="8,0,0,0" Click="Organize_Click"
+                        ToolTip="Organize: put your prompt in a clear order and take out repeats, keeping every detail (the local Qwen model)" AutomationProperties.Name="Organize prompt">
+                  <TextBlock x:Name="OrganizeText" Text="&#xE8CB;" FontFamily="{StaticResource Icons}" FontSize="13"/>
                 </Button>
               </DockPanel>
               </StackPanel>
@@ -348,7 +345,8 @@
                 </StackPanel>
               </Border>
 
-              <!-- the pose picture: on the panel, as it's used on nearly every picture -->
+              <!-- the pose picture: on the panel, as it's used on nearly every picture (Advanced only: the outer border is the switch's) -->
+              <Border x:Name="AdvancedPose">
               <Border Style="{StaticResource PanelCard}" Visibility="{Binding Visibility, ElementName=PosePicSection}">
               <StackPanel x:Name="PosePicSection" Visibility="Collapsed" AllowDrop="True" DragOver="Reference_DragOver" Drop="PosePic_Drop" Background="Transparent">
                 <TextBlock Text="Pose picture" Style="{StaticResource Heading}" Margin="0,0,0,8"/>
@@ -381,6 +379,7 @@
                 <Button x:Name="PosePicGetBtn" Style="{StaticResource Ghost}" Height="28" Padding="10,0" FontSize="12" HorizontalAlignment="Left" Margin="0,6,0,0"
                         Visibility="Collapsed" Click="PosePicGet_Click"/>
               </StackPanel>
+              </Border>
               </Border>
 
               <!-- Advanced only: shown by the Advanced switch alone (ExtrasCard's own visibility is the code's) -->
