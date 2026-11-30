@@ -14,11 +14,14 @@ namespace ImageForge;
 
 public partial class MainWindow
 {
-    static readonly string[] RealismTags = { "photorealistic", "realistic", "photo", "realistic skin texture", "natural lighting", "film grain" };
+    // weighted: unweighted at the end of a long prompt they barely showed (the realism words come last, after the user's)
+    static readonly string[] RealismTags = { "(photorealistic:1.3)", "(realistic:1.2)", "photo", "realistic skin texture", "natural lighting", "film grain" };
     static readonly string[] RealismTagsNegative = { "anime", "cartoon", "illustration", "drawing", "painting", "2d", "cel shading", "cgi", "3d render", "plastic skin", "airbrushed" };
     static readonly string[] PonyRealismNegative = { "source_anime", "source_cartoon", "source_pony", "source_furry" };
-    static readonly string[] AnimeRealismTags = { "realistic", "realistic skin texture", "natural lighting", "film grain" };
+    static readonly string[] AnimeRealismTags = { "(realistic:1.25)", "realistic skin texture", "natural lighting", "film grain" };
     static readonly string[] AnimeRealismNegative = { "cgi", "3d render", "plastic skin", "airbrushed" };
+    // sentence models also get a two-word opener: what comes first sets the medium (two words don't crowd out who's in the picture)
+    const string RealismOpener = "Photorealistic photograph: ";
     const string RealismSentence = "Photorealistic photograph with real skin texture, natural light and subtle film grain, not airbrushed, no illustration or CGI look.";
     static readonly string[] RealismSentenceNegative = { "illustration", "anime", "cartoon", "painting", "cgi", "3d render", "plastic skin", "waxy skin", "airbrushed" };
     const string AnimeRealismSentence = "Realistic skin texture, natural light and subtle film grain.";
@@ -33,7 +36,16 @@ public partial class MainWindow
 
     string WithRealism(string prompt) => !RealismOn ? prompt
         : TagModel ? AddRealismTags(prompt, AnimeModel ? AnimeRealismTags : RealismTags)
-        : AddRealismSentence(prompt, AnimeModel ? AnimeRealismSentence : RealismSentence);
+        : AnimeModel ? AddRealismSentence(prompt, AnimeRealismSentence) : AddRealismSentence(prompt, RealismSentence, RealismOpener);
+
+    // what Max realism adds for the model on screen, for its tooltip
+    string RealismWordsNow => TagModel ? string.Join(", ", AnimeModel ? AnimeRealismTags : RealismTags)
+        : AnimeModel ? AnimeRealismSentence : $"\"{RealismOpener.Trim()}\" in front, and: {RealismSentence}";
+
+    void Realism_ToolTipOpening(object sender, System.Windows.Controls.ToolTipEventArgs e) =>
+        RealismSwitch.ToolTip = "Adds photo-look words when the picture is made, without changing the prompt box; words already in your prompt aren't added twice. " +
+            "Gentler on anime models, where a hard push to photo melts bodies. On a model that's already photo-real it changes less.\n\nFor this model it adds: " + RealismWordsNow +
+            $"\nNegative: {string.Join(", ", AnimeModel ? AnimeRealismNegative : !TagModel ? RealismSentenceNegative : RealismTagsNegative)}";
 
     // the realism negatives this negative prompt doesn't have yet, "" when there are none (or it's off)
     string RealismNegativeFor(string negative) => !RealismOn ? ""
@@ -70,13 +82,16 @@ public partial class MainWindow
 
     static string AddRealismTags(string prompt, string[] tags) => AddMissing(prompt.TrimEnd(), tags, prompt);
 
-    static string AddRealismSentence(string prompt, string sentence)
+    static string AddRealismSentence(string prompt, string sentence, string opener = null)
     {
         prompt = prompt.TrimEnd();
         if (prompt.Contains(sentence, StringComparison.OrdinalIgnoreCase)) return prompt;
-        if (prompt == "") return sentence;
-        return prompt + (prompt[^1] is '.' or '!' or '?' ? " " : ". ") + sentence;
+        if (opener != null && !prompt.StartsWith(opener)) prompt = opener + prompt;
+        if (prompt == "" || prompt == opener) return (opener ?? "") + sentence;
+        return prompt + (prompt[^1] is '.' or '!' or '?' or ':' ? " " : ". ") + sentence;
     }
+
+    static string StripOpener(string prompt) => prompt.StartsWith(RealismOpener) ? prompt[RealismOpener.Length..] : prompt;
 
     // trailing realism negatives off a negative prompt (the ones a style holds too go, which leaves the user's own)
     static string StripRealismNegative(string negative)
@@ -94,7 +109,7 @@ public partial class MainWindow
     static (string Prompt, string Negative, bool On) StripRealism(string prompt, string negative)
     {
         foreach (var s in RealismSentences)
-            if (prompt.EndsWith(s)) return (prompt[..^s.Length].TrimEnd(), StripRealismNegative(negative), true);
+            if (prompt.EndsWith(s)) return (StripOpener(prompt[..^s.Length].TrimEnd()), StripRealismNegative(negative), true);
         var tags = Tags(prompt).ToList();
         foreach (var set in RealismTagSets)
         {
@@ -113,7 +128,7 @@ public partial class MainWindow
     {
         var heads = new List<string>();
         foreach (var s in RealismSentences)
-            if (prompt.EndsWith(s)) { var h = prompt[..^s.Length].TrimEnd(); heads.Add(h); if (h.EndsWith('.')) heads.Add(h[..^1]); }
+            if (prompt.EndsWith(s)) { var h = StripOpener(prompt[..^s.Length].TrimEnd()); heads.Add(h); if (h.EndsWith('.')) heads.Add(h[..^1]); }
         var tags = Tags(prompt);
         for (int k = tags.Length - 1; k > 0 && RealismTagKeys.Contains(TagKey(tags[k])); k--) heads.Add(string.Join(", ", tags.Take(k)));
         var plainNegative = StripRealismNegative(negative);
@@ -136,17 +151,18 @@ public partial class MainWindow
         var tags = AddRealismTags("1boy, 1girl, kissing", RealismTags);
         var some = AddRealismTags("1girl, Photorealistic, film_grain", RealismTags);
         var anime = AddRealismTags("1boy, 1girl, kissing", AnimeRealismTags);
-        var sentence = AddRealismSentence("Two people dancing in the rain", RealismSentence);
+        var sentence = AddRealismSentence("Two people dancing in the rain", RealismSentence, RealismOpener);
         var dotted = AddRealismSentence("A fox.", AnimeRealismSentence);
         var photo = StylePreset.All.First(s => s.Key == "photo");
         var cine = StylePreset.All.First(s => s.Key == "cinematic");
         var photoNeg = "blurry, " + photo.Negative;
         var cineNeg = "blurry, " + cine.Negative;
         return tags == "1boy, 1girl, kissing, " + all
-            && some == "1girl, Photorealistic, film_grain, realistic, photo, realistic skin texture, natural lighting"
+            && some == "1girl, Photorealistic, film_grain, (realistic:1.2), photo, realistic skin texture, natural lighting"
             && AddRealismTags(tags, RealismTags) == tags && AddRealismSentence(sentence, RealismSentence) == sentence
             && Tags("(red hair, blue eyes:1.2), smile, <lora:a,b:1>").Length == 3
-            && sentence == "Two people dancing in the rain. " + RealismSentence
+            && sentence == RealismOpener + "Two people dancing in the rain. " + RealismSentence
+            && AddRealismSentence(sentence, RealismSentence, RealismOpener) == sentence
             && dotted == "A fox. " + AnimeRealismSentence
             && AddMissing("blurry", RealismTagsNegative, "blurry, Anime") == "blurry, " + string.Join(", ", RealismTagsNegative.Skip(1))
             && StripRealism(tags, "blurry, " + string.Join(", ", RealismTagsNegative)) is ("1boy, 1girl, kissing", "blurry", true)
@@ -155,7 +171,7 @@ public partial class MainWindow
             && StripRealism(dotted, null) is ("A fox.", null, true)
             && StripRealism("a fox, film grain", "blurry, anime") is ("a fox, film grain", "blurry, anime", false)
             && UnwrapAll(AddRealismTags(photo.Apply("a fox"), RealismTags), AddMissing(photoNeg, RealismTagsNegative, photoNeg)) is ("a fox", "blurry", var s1, true) && s1 == photo
-            && UnwrapAll(AddRealismSentence(cine.Apply("a fox"), RealismSentence), AddMissing(cineNeg, RealismSentenceNegative, cineNeg)) is ("a fox", "blurry", var s2, true) && s2 == cine
+            && UnwrapAll(AddRealismSentence(cine.Apply("a fox"), RealismSentence, RealismOpener), AddMissing(cineNeg, RealismSentenceNegative, cineNeg)) is ("a fox", "blurry", var s2, true) && s2 == cine
             && UnwrapAll(photo.Apply("a fox"), photoNeg) is ("a fox", "blurry", var s3, false) && s3 == photo
             && UnwrapAll("a fox", "blurry") is ("a fox", "blurry", var s4, false) && s4.Key == "none";
     }

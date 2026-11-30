@@ -545,7 +545,7 @@
                         VerticalAlignment="Center" Margin="4,0,12,8" Checked="Precise_Changed" Unchecked="Precise_Changed"
                         ToolTip="Tidies the prompt on its way to the model, without changing the prompt box: adds 1boy/1girl when a man and a woman are described, puts quality tags and the people count first, sends repeats once, and takes words you asked for out of the negative. Takes no time."/>
               <CheckBox x:Name="RealismSwitch" Style="{StaticResource Switch}" Foreground="{DynamicResource Ink}" FontSize="13" Content="Max realism"
-                        VerticalAlignment="Center" Margin="0,0,0,8" Checked="Realism_Changed" Unchecked="Realism_Changed"
+                        VerticalAlignment="Center" Margin="0,0,0,8" Checked="Realism_Changed" Unchecked="Realism_Changed" ToolTipOpening="Realism_ToolTipOpening"
                         ToolTip="Adds photo-look words (skin texture, natural light, film grain) when the picture is made, without changing the prompt box. Words already in your prompt aren't added twice. Gentler on anime models, where a hard push to photo melts bodies."/>
               </WrapPanel>
               <Popup x:Name="SizePopup" PlacementTarget="{Binding ElementName=SizeChip}" Placement="Bottom" VerticalOffset="6" StaysOpen="False"
