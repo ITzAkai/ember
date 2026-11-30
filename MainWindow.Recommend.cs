@@ -102,6 +102,12 @@ public partial class MainWindow
           "negative": false, "why": "10Eros Max Turbo has the speed-up built in: res_multistep / simple, 6 to 8 steps, from its author." },
         { "match": "10[-_ ]?eros|eros[-_ ]?max", "family": "minimax_h3", "label": "10Eros Max (MiniMax H3)", "cfg": 1.5, "cfgRange": [1, 2], "negative": true,
           "why": "10Eros Max: res_multistep / simple with CFG about 1.5, from its author. Keep CFG at 2 or lower or the sound turns to static; it needs the fp32 audio VAE." },
+        { "match": "lightspeed|lightx2v|lightning|4[-_ ]?step|8[-_ ]?steps?", "family": "wan_i2v", "label": "Wan 2.2 picture-to-video, distilled", "sampler": "euler", "scheduler": "simple",
+          "steps": [4, 6, 8], "stepsRange": [4, 10], "cfg": 1, "cfgRange": [1, 1], "negative": false,
+          "why": "A distilled Wan 2.2 (Lightx2v / Lightspeed): 4 steps at CFG 1 with euler, half on the High model and half on the Low, as its makers do. 480p and 3 s keep it within 6 to 8 GB." },
+        { "match": "wan[-_ .]?2[-_ .]?2", "family": "wan_i2v", "label": "Wan 2.2 picture-to-video", "sampler": "euler", "scheduler": "simple",
+          "steps": [16, 20, 30], "stepsRange": [12, 40], "cfg": 3.5, "cfgRange": [3, 4.5],
+          "why": "Wan 2.2 14B: 20 steps at CFG 3.5, half on the High model and half on the Low, as in ComfyUI's template." },
         { "match": "dev", "family": "flux", "label": "FLUX dev", "steps": [15, 20, 30], "stepsRange": [12, 50],
           "why": "FLUX dev: 20 steps at CFG 1, as in ComfyUI's example; it isn't a few-step model like schnell." }
       ]

@@ -30,6 +30,7 @@ class Job
     public Func<Job, Task<JsonObject>> Next;        // a video made in parts: builds the next part once this one is done
     public bool Continued;                          // on its second part or later: keeps the time it began
     public string TimeKey;                          // a plain picture's model, size and steps: how long it took is kept for the estimate on Generate
+    public Action<Shot> Arrived;                    // told of each result as it lands (a picture-then-video chain waits on it)
 }
 
 // files several jobs use: removed when the last of them is done
@@ -143,13 +144,15 @@ public partial class MainWindow
         Note($"Seed {SeedBox.Text} on {others.Count + 1} models: open a picture to see which model made it.");
     }
 
-    async Task Generate(bool newSeed = false, double? expand = null, bool one = false)
+    async Task Generate(bool newSeed = false, double? expand = null, bool one = false, Action<Job> onJob = null)
     {
         if (!ready) return;
         if (string.IsNullOrWhiteSpace(PromptBox.Text)) { Note("Write a prompt first.", true); PromptTab.IsChecked = true; PromptBox.Focus(); return; }
         var words = PromptBox.Text + "\n" + CoupleText;           // everything typed that goes into the picture, the two-people boxes too
         Remember(PromptBox.Text.Trim());
         if (ModelBox.SelectedItem == null) { Note(VideoOn ? "No video model yet: get Wan 2.1 on the Models page." : "No model selected.", true); return; }
+        // a video tab that makes its own start picture first (a picture-then-video bundle), unless a picture was picked by hand
+        if (VideoOn && expand == null && !chaining && ActiveTab?.PictureFirst is { } pictureFirst && (startPicture == null || startFromChain)) { await PictureThenVideo(pictureFirst); return; }
         bool edit = EditMode.IsChecked == true;
         if (edit && photo == null) { Note("Choose a photo to edit first.", true); return; }
         if (edit && CropLayer.Visibility == Visibility.Visible) { Note("Apply or cancel the crop first.", true); return; }
@@ -246,7 +249,7 @@ public partial class MainWindow
             if (pose != null && newPicture) UsePosePicture(g, pose);
             if (couple) UseCouple(g, left, right);
             return new JsonObject { ["prompt"] = g, ["client_id"] = clientId };
-        }, vary: (body, from, to) => Reseed(body, seed + from.Number, seed + to.Number), timeKey: edit || expand != null || runWorkflow ? null : TimeKey);
+        }, vary: (body, from, to) => Reseed(body, seed + from.Number, seed + to.Number), timeKey: edit || expand != null || runWorkflow ? null : TimeKey, created: onJob);
     }
 
     // the same graph with another picture's seed: every sampler that took the seed (main, refine, hi-res, faces, references) gets the new one
@@ -264,7 +267,7 @@ public partial class MainWindow
     // vary: when given, only the first job is built (from the screen as it is now); the others are copies of it made by vary(copy, first, job),
     // so changing the model, sliders or LoRAs while they wait can't reach them
     async Task Enqueue(int images, Func<Job, Task<JsonObject>> build, string verb = "Painting · step", string label = null,
-        Func<JsonObject, Job, Job, JsonObject> vary = null, string timeKey = null)
+        Func<JsonObject, Job, Job, JsonObject> vary = null, string timeKey = null, Action<Job> created = null)
     {
         JsonObject template = null;
         Job first = null;
@@ -280,6 +283,7 @@ public partial class MainWindow
             if (i == 0 && canvasLive == null) ShowLiveOnCanvas(slot);         // the first picture of this Generate shows live, unless one is already running there
             jobs.Add(job);
             queued.Add(job);
+            if (i == 0) created?.Invoke(job);
         }
         AllView.IsChecked = true;                    // new images land in "All"
         GalleryScroll.ScrollToTop();
@@ -657,7 +661,7 @@ public partial class MainWindow
     {
         if (shots.FirstOrDefault(s => s.FilePath == path) is { } same)
         {
-            if (File.GetLastWriteTimeUtc(path) <= same.Made) return;     // a cached result ComfyUI reports again: already shown
+            if (File.GetLastWriteTimeUtc(path) <= same.Made) { job.Arrived?.Invoke(same); return; }     // a cached result ComfyUI reports again: already shown
             shots.Remove(same);                                          // a new picture under a reused name (after deletes)
         }
         if (job.Before != null)
@@ -665,6 +669,7 @@ public partial class MainWindow
             catch { /* before/after is a nicety */ }
         var shot = MakeShot(path);
         if (shot == null) return;
+        job.Arrived?.Invoke(shot);
         if (settings.Fp16Accumulation && shot.Thumb is BitmapSource t && IsBlack(t)) job.Black = true;
         shot.Selecting = selectMode;
         if (job.Slots.Count > 0)

@@ -40,6 +40,7 @@ public class ModelProfile
     public bool? RandomSeed { get; set; }
     public long? Seed { get; set; }
     public bool? MaxRealism { get; set; }
+    public ModelProfile PictureFirst { get; set; }  // a video tab's picture tab: Generate makes a picture with it first, then the video on it
 }
 
 public partial class MainWindow

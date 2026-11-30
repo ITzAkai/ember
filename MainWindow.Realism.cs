@@ -15,16 +15,38 @@ namespace ImageForge;
 public partial class MainWindow
 {
     // weighted: unweighted at the end of a long prompt they barely showed (the realism words come last, after the user's)
-    static readonly string[] RealismTags = { "(photorealistic:1.3)", "(realistic:1.2)", "photo", "realistic skin texture", "natural lighting", "film grain" };
-    static readonly string[] RealismTagsNegative = { "anime", "cartoon", "illustration", "drawing", "painting", "2d", "cel shading", "cgi", "3d render", "plastic skin", "airbrushed" };
+    static readonly string[] RealismTags = { "(photorealistic:1.5)", "(realistic:1.4)", "(raw photo:1.2)", "(realistic skin texture:1.2)", "skin pores", "natural lighting", "film grain" };
+    static readonly string[] RealismTagsNegative = { "anime", "cartoon", "illustration", "drawing", "painting", "2d", "cel shading", "cgi", "3d render", "plastic skin", "airbrushed", "smooth skin", "doll", "semi-realistic" };
     static readonly string[] PonyRealismNegative = { "source_anime", "source_cartoon", "source_pony", "source_furry" };
-    static readonly string[] AnimeRealismTags = { "(realistic:1.25)", "realistic skin texture", "natural lighting", "film grain" };
-    static readonly string[] AnimeRealismNegative = { "cgi", "3d render", "plastic skin", "airbrushed" };
-    // sentence models also get a two-word opener: what comes first sets the medium (two words don't crowd out who's in the picture)
-    const string RealismOpener = "Photorealistic photograph: ";
-    const string RealismSentence = "Photorealistic photograph with real skin texture, natural light and subtle film grain, not airbrushed, no illustration or CGI look.";
-    static readonly string[] RealismSentenceNegative = { "illustration", "anime", "cartoon", "painting", "cgi", "3d render", "plastic skin", "waxy skin", "airbrushed" };
-    const string AnimeRealismSentence = "Realistic skin texture, natural light and subtle film grain.";
+    static readonly string[] AnimeRealismTags = { "(realistic:1.4)", "(photorealistic:1.15)", "(realistic skin texture:1.15)", "skin pores", "natural lighting", "film grain" };
+    static readonly string[] AnimeRealismNegative = { "cgi", "3d render", "plastic skin", "airbrushed", "flat color" };
+    // sentence models also get a short opener: what comes first sets the medium (three words don't crowd out who's in the picture)
+    const string RealismOpener = "Ultra-realistic RAW photograph: ";
+    const string RealismSentence = "Photorealistic photograph with true-to-life skin, visible pores and fine texture, natural light with real shadows and subtle film grain, not airbrushed, no illustration, CGI or plastic look.";
+    static readonly string[] RealismSentenceNegative = { "illustration", "anime", "cartoon", "painting", "cgi", "3d render", "plastic skin", "waxy skin", "airbrushed", "smooth skin", "doll" };
+    const string AnimeRealismSentence = "Realistic rendering with lifelike skin, visible pores, natural light, real shadows and subtle film grain.";
+
+    // the strongest lever there is: a realism LoRA made for this kind of model, when one is installed and none of them is on yet.
+    // Looked up by name (the user's own files), first match wins; the strength is each one's maker's middle.
+    static readonly (string Family, string Match, double Strength)[] RealismLoraPicks =
+    {
+        ("moss_image", "realismenhancer", 0.7), ("moss_image", "lenovo", 0.5), ("moss_image", "realism_slider", 1.5),
+        ("anima", "anima_in_real", 0.5), ("anima", "niji_semi_realism_v5", 0.6), ("anima", "realskin", 0.8),
+        ("sdxl", "ilxl_realism_slider", 2.0), ("sdxl", "niji_semi_realism_f_n_r", 0.6),
+        ("krea2", "krea2-realism", 0.5), ("qwen_image", "realism", 0.6),
+    };
+
+    List<(string Name, double Strength)> RealismLoras(List<(string Name, double Strength)> active)
+    {
+        if (!RealismOn) return [];
+        var fit = LorasForModel.ToList();
+        foreach (var (family, match, strength) in RealismLoraPicks.Where(p => p.Family == ModelFamily))
+        {
+            if (active.Any(a => a.Name.Contains(match, StringComparison.OrdinalIgnoreCase))) return [];       // one of them is already on
+            if (fit.FirstOrDefault(l => l.Contains(match, StringComparison.OrdinalIgnoreCase)) is string lora) return [(lora, strength)];
+        }
+        return [];
+    }
 
     static readonly string[][] RealismTagSets = { RealismTags, AnimeRealismTags };
     static readonly string[] RealismSentences = { RealismSentence, AnimeRealismSentence };
@@ -158,7 +180,7 @@ public partial class MainWindow
         var photoNeg = "blurry, " + photo.Negative;
         var cineNeg = "blurry, " + cine.Negative;
         return tags == "1boy, 1girl, kissing, " + all
-            && some == "1girl, Photorealistic, film_grain, (realistic:1.2), photo, realistic skin texture, natural lighting"
+            && some == "1girl, Photorealistic, film_grain, (realistic:1.4), (raw photo:1.2), (realistic skin texture:1.2), skin pores, natural lighting"
             && AddRealismTags(tags, RealismTags) == tags && AddRealismSentence(sentence, RealismSentence) == sentence
             && Tags("(red hair, blue eyes:1.2), smile, <lora:a,b:1>").Length == 3
             && sentence == RealismOpener + "Two people dancing in the rain. " + RealismSentence

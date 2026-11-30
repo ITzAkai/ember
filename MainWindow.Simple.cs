@@ -25,6 +25,14 @@ public partial class MainWindow
         if (PanelRightSwitch != null) PanelRightSwitch.IsChecked = right;
     }
 
+    // the swap button at the top of the panel: the same as Settings > Layout, one click
+    void SwapSides_Click(object sender, RoutedEventArgs e)
+    {
+        settings.PanelOnRight = !settings.PanelOnRight;
+        settings.Save();
+        ApplyPanelSide();
+    }
+
     void PanelSide_Click(object sender, RoutedEventArgs e)
     {
         settings.PanelOnRight = PanelRightSwitch.IsChecked == true;

@@ -100,6 +100,7 @@ public partial class MainWindow
     async Task MakeVideo(long seed)
     {
         if (H3) { await MakeH3Video(seed); return; }
+        if (Wan22) { await MakeWan22Video(seed); return; }
         var start = PictureVideo ? startPicture : null;
         if (PictureVideo && start == null) { Note("Choose the start picture first (above Video shape).", true); return; }
         var from = startName;
@@ -206,6 +207,7 @@ public partial class MainWindow
         if (scale < 1) img = new TransformedBitmap(img, new ScaleTransform(scale, scale));
         startPicture = PngOf(img);
         startName = name;
+        startFromChain = false;                             // picked by hand, unless the chain says otherwise right after
         StartThumb.ImageSource = img;
         StartName.Text = startName;
         StartSize.Text = $"{img.PixelWidth} × {img.PixelHeight}";
@@ -219,7 +221,7 @@ public partial class MainWindow
 
     void RemoveStart_Click(object sender, RoutedEventArgs e)
     {
-        startPicture = null; startName = null; startImage = null;
+        startPicture = null; startName = null; startImage = null; startFromChain = false;
         RefreshCanvas();
         StartCard.Visibility = Visibility.Collapsed;
         ChooseStartBtn.Visibility = Visibility.Visible;

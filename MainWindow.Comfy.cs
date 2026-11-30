@@ -163,6 +163,7 @@ public partial class MainWindow
                 (IsVideoFamily(family) ? videos : models).Add(name);
             }
             if (models.Count == 0) models.AddRange(ckpts.Where(IsFullCheckpoint));        // SDXL base only when there's nothing else
+            FindWan22Pairs(videos);                     // Wan 2.2's High and Low halves listed once, as a pair
             (imageModels, videoModels) = (models, videos);
             FillModels();
             otherModel = ModelBox.SelectedItem as string != (showingVideoModels ? settings.VideoModel : settings.Model);   // the saved one is gone or hidden: its guidance and sampler don't fit
@@ -639,7 +640,7 @@ public partial class MainWindow
         if (!plain) words = Precise(words);                     // before the style, which would bury the order in its own words
         var rawPrompt = plain ? words : CurrentStyle.Apply(words);
         var activeLoras = plain ? new List<(string, double)>() : AllActiveLoras(rawPrompt, out rawPrompt);
-        if (!plain) rawPrompt = WithRealism(rawPrompt);          // after the LoRA tags come out, so it ends the prompt
+        if (!plain) { rawPrompt = WithRealism(rawPrompt); activeLoras.AddRange(RealismLoras(activeLoras)); }      // after the LoRA tags come out, so it ends the prompt
 
         int loraNo = 1;
         foreach (var (loraName, strength) in activeLoras)
