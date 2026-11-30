@@ -162,15 +162,16 @@ public partial class MainWindow
             if (WorkflowBlocked(PromptBox.Text, NegativeBox.Text) is string why) { Note(why, true); return; }
             if (WorkflowProblem() is string problem) { Note(problem, true); return; }
         }
-        if (!edit && UsingCouple && (CoupleLeftBox.Text.Trim() == "" || CoupleRightBox.Text.Trim() == ""))
-        { Note("Describe both people, or turn off Two people.", true); return; }
+        if (!edit && UsingCouple && CouplePeople.Any(p => p == ""))
+        { Note("Describe each person, remove the empty box, or turn off People described apart.", true); return; }
         long seed = newSeed || RandomSeed.IsChecked == true || !long.TryParse(SeedBox.Text, out var typed) ? Random.Shared.NextInt64(0, 1L << 48) : typed;
         SeedBox.Text = seed.ToString();
         SaveSettings();
         if (VideoOn && expand == null) { await MakeVideo(seed); return; }
         int count = expand != null || one ? 1 : int.Parse(Picked(CountGroup));      // an expansion is one picture, not variations
         // the words as checked above go into every picture, even if the boxes are edited while the later ones wait their turn
-        string prompt = PromptBox.Text, negative = NegativeBox.Text, left = CoupleLeftBox.Text.Trim(), right = CoupleRightBox.Text.Trim();
+        string prompt = PromptBox.Text, negative = NegativeBox.Text;
+        var people = CouplePeople;                  // the people boxes, left to right, as they were when Generate was pressed
         bool runWorkflow = !edit && expand == null && UsingWorkflow;
         await Enqueue(count, async job =>
         {
@@ -256,7 +257,7 @@ public partial class MainWindow
             if (!g.ContainsKey("q_model")) ApplyBoosters(g, newPicture);     // the picked model's boosters don't fit Qwen-Image
             if (style != null) UseStylePicture(g, style);
             if (pose != null && newPicture) UsePosePicture(g, pose);
-            if (couple) UseCouple(g, left, right);
+            if (couple) UseCouple(g, people);
             return new JsonObject { ["prompt"] = g, ["client_id"] = clientId };
         }, vary: (body, from, to) => Reseed(body, seed + from.Number, seed + to.Number), timeKey: edit || expand != null || runWorkflow ? null : TimeKey, created: onJob);
     }

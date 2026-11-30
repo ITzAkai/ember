@@ -430,13 +430,24 @@
               <!-- create mode: two people, each described in their own box, so their looks don't mix (Attention Couple plugin) -->
               <StackPanel x:Name="CoupleSection">
                 <CheckBox x:Name="CoupleSwitch" Style="{StaticResource Switch}" Foreground="{DynamicResource Ink}" FontSize="13" HorizontalAlignment="Left" Margin="0,18,0,0"
-                          Content="Two people, described apart" Checked="Couple_Changed" Unchecked="Couple_Changed"/>
+                          Content="People described apart" Checked="Couple_Changed" Unchecked="Couple_Changed"/>
                 <TextBlock x:Name="CoupleNote" Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                <!-- one box a person, left to right across the picture: two, or up to four with Add person -->
                 <StackPanel x:Name="CoupleBoxes" Visibility="Collapsed" Margin="0,8,0,0">
                   <TextBox x:Name="CoupleLeftBox" Style="{StaticResource Input}" Height="54" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
-                           Tag="The person on the left: looks, hair, clothes" AutomationProperties.Name="Person on the left"/>
+                           Tag="Person 1, on the left: who, looks, clothes, what they're doing (handcuffed, kneeling…)" AutomationProperties.Name="Person 1"/>
                   <TextBox x:Name="CoupleRightBox" Style="{StaticResource Input}" Height="54" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0"
-                           Tag="The person on the right: looks, hair, clothes" AutomationProperties.Name="Person on the right"/>
+                           Tag="Person 2, next to the right: who, looks, clothes, what they're doing" AutomationProperties.Name="Person 2"/>
+                  <TextBox x:Name="CouplePerson3Box" Style="{StaticResource Input}" Height="54" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0"
+                           Visibility="Collapsed" Tag="Person 3, next to the right: who, looks, clothes, what they're doing" AutomationProperties.Name="Person 3"/>
+                  <TextBox x:Name="CouplePerson4Box" Style="{StaticResource Input}" Height="54" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0"
+                           Visibility="Collapsed" Tag="Person 4, on the right: who, looks, clothes, what they're doing" AutomationProperties.Name="Person 4"/>
+                  <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <Button x:Name="AddPersonBtn" Style="{StaticResource Ghost}" Height="28" Padding="10,0" FontSize="12" Content="+ Add person" Click="AddPerson_Click"
+                            ToolTip="Up to four people, each kept to their own part of the picture, left to right"/>
+                    <Button x:Name="RemovePersonBtn" Style="{StaticResource Ghost}" Height="28" Padding="10,0" FontSize="12" Margin="8,0,0,0" Content="Remove last" Click="RemovePerson_Click"
+                            Visibility="Collapsed"/>
+                  </StackPanel>
                 </StackPanel>
               </StackPanel>
 

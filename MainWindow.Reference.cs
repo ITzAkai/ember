@@ -267,7 +267,30 @@ public partial class MainWindow
     bool CoupleModel => Sdxl || Anima;
     bool CoupleReady => nodeNames.Contains("AttentionCouplePPM") && nodeNames.Contains("LatentToMaskBB");
     bool UsingCouple => CoupleSwitch.IsChecked == true && CreateMode.IsChecked == true && !VideoOn && CoupleModel && CoupleReady;
-    string CoupleText => UsingCouple ? CoupleLeftBox.Text.Trim() + "\n" + CoupleRightBox.Text.Trim() : "";
+    string CoupleText => UsingCouple ? string.Join("\n", CouplePeople) : "";
+
+    // the people boxes on screen, left to right: two, or up to four
+    TextBox[] PersonBoxes => [CoupleLeftBox, CoupleRightBox, CouplePerson3Box, CouplePerson4Box];
+    List<string> CouplePeople => PersonBoxes.Where(b => b.Visibility == Visibility.Visible).Select(b => b.Text.Trim()).ToList();
+
+    void AddPerson_Click(object sender, RoutedEventArgs e)
+    {
+        if (PersonBoxes.FirstOrDefault(b => b.Visibility != Visibility.Visible) is { } next) { next.Visibility = Visibility.Visible; next.Focus(); }
+        ShowPersonButtons();
+    }
+
+    void RemovePerson_Click(object sender, RoutedEventArgs e)
+    {
+        if (PersonBoxes.Skip(2).LastOrDefault(b => b.Visibility == Visibility.Visible) is { } last) { last.Text = ""; last.Visibility = Visibility.Collapsed; }
+        ShowPersonButtons();
+    }
+
+    void ShowPersonButtons()
+    {
+        int shown = PersonBoxes.Count(b => b.Visibility == Visibility.Visible);
+        AddPersonBtn.Visibility = shown < 4 ? Visibility.Visible : Visibility.Collapsed;
+        RemovePersonBtn.Visibility = shown > 2 ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     void Couple_Changed(object sender, RoutedEventArgs e) => ShowCouple();
 
@@ -278,28 +301,29 @@ public partial class MainWindow
         CoupleBoxes.Visibility = UsingCouple ? Visibility.Visible : Visibility.Collapsed;
         CoupleNote.Text = !CoupleReady ? "Needs Attention Couple (Settings > Plugins)."
             : !CoupleModel ? "For SDXL and Anima models; this one tells people apart from the prompt alone."
-            : UsingCouple ? "Describe the scene in the prompt above, and each person here: their faces, hair and clothes stay their own."
-            : "Keeps two people's looks from mixing: one description each.";
+            : UsingCouple ? "Describe the scene above, and each person here, left to right: their looks, clothes and what they do (handcuffed, holding…) stay their own."
+            : "Keeps 2 to 4 people from mixing up: one description each, so a detail stays on the person it's written for.";
     }
 
-    // whole picture at 0.6 with each half at 0.4 for its person (the plugin's own example); after the boosters, so Hi-res and Fix faces
-    // redraw without the left/right split
-    void UseCouple(JsonObject g, string left, string right)
+    // whole picture at 0.6 with each person's strip at 0.4 (the plugin's own example), strips of equal width left to right; after the
+    // boosters, so Hi-res and Fix faces redraw without the split. The plugin takes any number of people: cond_1/mask_1, cond_2/mask_2…
+    void UseCouple(JsonObject g, List<string> people)
     {
         var k = (JsonObject)g["3"]["inputs"];
         var clip = g["6"]["inputs"]["clip"];
         JsonObject Area(double x, double w, double value) => Node("LatentToMaskBB", new()
             { ["latent"] = k["latent_image"].DeepClone(), ["x"] = x, ["y"] = 0.0, ["w"] = w, ["h"] = 1.0, ["value"] = value });
         g["couple_all"] = Area(0, 1, 0.6);
-        g["couple_left_area"] = Area(0, 0.5, 0.4);
-        g["couple_right_area"] = Area(0.5, 0.5, 0.4);
-        g["couple_left"] = Node("CLIPTextEncode", new() { ["text"] = left, ["clip"] = clip.DeepClone() });
-        g["couple_right"] = Node("CLIPTextEncode", new() { ["text"] = right, ["clip"] = clip.DeepClone() });
-        g["couple"] = Node("AttentionCouplePPM", new()
+        var couple = new JsonObject { ["model"] = k["model"].DeepClone(), ["base_cond"] = k["positive"].DeepClone(), ["base_mask"] = Link("couple_all", 0) };
+        double w = 1.0 / people.Count;
+        for (int i = 0; i < people.Count; i++)
         {
-            ["model"] = k["model"].DeepClone(), ["base_cond"] = k["positive"].DeepClone(), ["base_mask"] = Link("couple_all", 0),
-            ["cond_1"] = Link("couple_left", 0), ["mask_1"] = Link("couple_left_area", 0), ["cond_2"] = Link("couple_right", 0), ["mask_2"] = Link("couple_right_area", 0),
-        });
+            g[$"couple_area_{i + 1}"] = Area(i * w, w, 0.4);
+            g[$"couple_text_{i + 1}"] = Node("CLIPTextEncode", new() { ["text"] = people[i], ["clip"] = clip.DeepClone() });
+            couple[$"cond_{i + 1}"] = Link($"couple_text_{i + 1}", 0);
+            couple[$"mask_{i + 1}"] = Link($"couple_area_{i + 1}", 0);
+        }
+        g["couple"] = new JsonObject { ["class_type"] = "AttentionCouplePPM", ["inputs"] = couple };
         k["model"] = Link("couple", 0);
     }
 
