@@ -232,7 +232,7 @@ public partial class MainWindow : Window
         RealismSwitch.IsChecked = settings.MaxRealism;
         PreciseSwitch.IsChecked = settings.PrecisePrompts;
         AdvancedModeSwitch.IsChecked = settings.AdvancedMode;
-        SmartSwitch.IsChecked = settings.SmartPrompts;
+        SmartSwitch.IsChecked = settings.SmartPromptsOn;
         ApplyPanelSide();
         ShowAdvanced();
         StrengthSlider.Value = settings.Strength;
@@ -290,7 +290,7 @@ public partial class MainWindow : Window
         settings.MaxRealism = RealismOn;
         settings.PrecisePrompts = PreciseOn;
         settings.AdvancedMode = AdvancedOn;
-        settings.SmartPrompts = SmartOn;
+        settings.SmartPromptsOn = SmartOn;
         settings.Strength = StrengthSlider.Value;
         settings.Style = Picked(StyleGroup);
 

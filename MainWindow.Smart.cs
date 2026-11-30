@@ -63,7 +63,7 @@ public partial class MainWindow
                 rewrite = await AskTextModel(words, system, null,
                     expand ? "Smart prompts: filling out your idea for this model…" : toTags ? "Smart prompts: writing your prompt as tags, which this model follows best…"
                         : "Smart prompts: writing your tags as a description, which this model follows best…",
-                    maxTokens: 350, temperature: expand ? 0.5 : 0.2);
+                    maxTokens: toTags ? 140 : 180, temperature: expand ? 0.5 : 0.2);      // short: each word costs time on a small card
             }
             finally { plainHelper = false; fastHelper = false; }
             if (string.IsNullOrWhiteSpace(rewrite)) return prompt;
@@ -76,12 +76,12 @@ public partial class MainWindow
     }
 
     // remembered with the other settings when they're saved (it's set while the window loads, before settings may exist)
-    void Smart_Changed(object sender, RoutedEventArgs e) { if (settings != null) settings.SmartPrompts = SmartOn; }
+    void Smart_Changed(object sender, RoutedEventArgs e) { if (settings != null) settings.SmartPromptsOn = SmartOn; }
 
     void Smart_ToolTipOpening(object sender, System.Windows.Controls.ToolTipEventArgs e) =>
         SmartSwitch.ToolTip = "Rewrites a prompt that's in the wrong kind of words for the model, without changing the prompt box: sentences become tags for " +
             "SDXL, Pony, Illustrious and Anima models; tags become sentences for FLUX, Krea 2, Qwen-Image and MOSS-Image. Every detail is kept. " +
             "A short idea (12 words or fewer) is also filled out with setting, lighting and framing; who's in it and what they do stay as you wrote. " +
-            "The local text model writes it, so the first picture of a new prompt takes a little longer; the same prompt is rewritten once." +
+            "The local text model writes it: on a 6 GB card that takes 1 to 4 minutes before the picture starts (the same prompt is rewritten only once). Off by default for that reason." +
             (lastSmart == null ? "" : "\n\nLast rewrite: " + lastSmart);
 }
