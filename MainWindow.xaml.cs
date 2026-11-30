@@ -231,6 +231,8 @@ public partial class MainWindow : Window
         RandomSeed.IsChecked = settings.RandomSeed;
         RealismSwitch.IsChecked = settings.MaxRealism;
         PreciseSwitch.IsChecked = settings.PrecisePrompts;
+        AdvancedModeSwitch.IsChecked = settings.AdvancedMode;
+        ShowAdvanced();
         StrengthSlider.Value = settings.Strength;
 
         LoraRowsPanel.Children.Clear();
@@ -285,6 +287,7 @@ public partial class MainWindow : Window
         settings.RandomSeed = RandomSeed.IsChecked == true;
         settings.MaxRealism = RealismOn;
         settings.PrecisePrompts = PreciseOn;
+        settings.AdvancedMode = AdvancedOn;
         settings.Strength = StrengthSlider.Value;
         settings.Style = Picked(StyleGroup);
 

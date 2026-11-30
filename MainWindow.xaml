@@ -193,7 +193,7 @@
             </Button>
             <Button Style="{StaticResource RailButton}" Content="&#xE7B8;" Click="Bundles_Click" ToolTip="Ready-made setups: a model, its LoRAs and settings, in one click" AutomationProperties.Name="Bundles"/>
             <Button Style="{StaticResource RailButton}" Content="&#xE8F1;" Click="Models_Click" ToolTip="Installed models and more to download" AutomationProperties.Name="Models"/>
-            <Button Style="{StaticResource RailButton}" Content="&#xE943;" Click="Expert_Click" ToolTip="ComfyUI's own node editor, inside Ember. The most advanced option." AutomationProperties.Name="ComfyUI"/>
+            <Button x:Name="ExpertRailBtn" Style="{StaticResource RailButton}" Content="&#xE943;" Click="Expert_Click" ToolTip="ComfyUI's own node editor, inside Ember. The most advanced option." AutomationProperties.Name="ComfyUI"/>
             <Button Style="{StaticResource RailButton}" Content="&#xE713;" Click="Settings_Click" ToolTip="Settings" AutomationProperties.Name="Settings"/>
           </StackPanel>
           <StackPanel HorizontalAlignment="Center">
@@ -214,6 +214,10 @@
             <RowDefinition/>
             <RowDefinition Height="Auto"/>
           </Grid.RowDefinitions>
+          <CheckBox x:Name="AdvancedModeSwitch" Style="{StaticResource Switch}" Foreground="{DynamicResource Muted}" FontSize="12.5" Content="Advanced"
+                    HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,16,22,0" Checked="AdvancedMode_Changed" Unchecked="AdvancedMode_Changed"
+                    AutomationProperties.Name="Advanced settings"
+                    ToolTip="Off: just what most pictures need. On: steps and CFG, More settings (sampler, seed, boosters), Extras (references, two people, workflows) and the ComfyUI editor. Settings you hide keep working."/>
           <Border x:Name="Pill" HorizontalAlignment="Left" Margin="22,16,22,0" CornerRadius="13" Padding="11,5" BorderThickness="1">
             <StackPanel Orientation="Horizontal">
               <Ellipse x:Name="PillDot" Width="8" Height="8" Margin="0,0,8,0" VerticalAlignment="Center"/>
@@ -379,6 +383,8 @@
               </StackPanel>
               </Border>
 
+              <!-- Advanced only: shown by the Advanced switch alone (ExtrasCard's own visibility is the code's) -->
+              <Border x:Name="AdvancedExtras">
               <Border Style="{StaticResource PanelCard}" x:Name="ExtrasCard">
                 <StackPanel>
                   <ToggleButton x:Name="ExtrasToggle" Style="{StaticResource Fold}" Content="Extras" AllowDrop="True" DragOver="Reference_DragOver" Drop="ExtrasDrop" ToolTip="Reference and style pictures, two people described apart, and workflows"/>
@@ -482,6 +488,7 @@
               <!-- create mode, SDXL models: the people in new pictures take the pose of the people in this picture (ControlNet, DWPose) -->
                   </StackPanel>
                 </StackPanel>
+              </Border>
               </Border>
 
               <!-- Find / Replace for whichever prompt box it was opened on -->
@@ -857,8 +864,8 @@
               </StackPanel>
 
 
-                <!-- steps and CFG: changed on nearly every picture, so they're here, not in More settings -->
-                <Grid>
+                <!-- steps and CFG: changed on nearly every picture, so they're here, not in More settings (Advanced only) -->
+                <Grid x:Name="StepsCfgGrid">
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition/>
                     <ColumnDefinition Width="16"/>
