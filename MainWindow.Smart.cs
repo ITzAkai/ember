@@ -127,7 +127,7 @@ public partial class MainWindow
                     else system += $" These words must appear in your answer: {string.Join(", ", MissingWords(words, answer))}. Use no colour that isn't in the user's words.";
                 }
             }
-            else if (!smartNoted) { smartNoted = true; Note("Smart prompts needs Ollama for its AI rewrites; until then it only translates tags and sentences."); }
+            else if (!smartNoted) { smartNoted = true; Note("Smart prompts needs Ollama and a model for its AI rewrites: switch it off and on to see how to get them. Until then it only translates tags and sentences."); }
             // no AI, or its rewrites changed the user's details: the rules-only translation, which keeps every word
             rewrite ??= TagModel && !IsTagPrompt(words) ? SentencesToTags(words) : !TagModel && IsTagPrompt(words) ? TagsToSentence(words) : words;
             smartRewrites[key] = rewrite;
@@ -217,14 +217,62 @@ public partial class MainWindow
 
     // ---------------- the switch ----------------
     bool closingHooked;
+    const string OllamaPage = "https://ollama.com/download";
+    const string BigWriter = "hf.co/HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive:Q4_K_M";     // uncensored, the smartest that runs here: 5.2 GB
+    const string SmallWriter = "huihui_ai/qwen2.5-abliterate:3b";                                    // uncensored, the fastest: about 2 GB
+    static string PullLines => $"   ollama pull {BigWriter}\n      (uncensored, smartest, 5.2 GB)\n   ollama pull {SmallWriter}\n      (uncensored, fastest, 2 GB)";
 
-    // on starts the local AI, off stops the one Ember started; remembered with the other settings
+    // on starts the local AI, off stops the one Ember started; remembered with the other settings.
+    // Switched on by hand, it also says what's missing and how to get it (a copy given to a friend may have no Ollama yet)
     void Smart_Changed(object sender, RoutedEventArgs e)
     {
         if (settings != null) settings.SmartPromptsOn = SmartOn;
         if (!closingHooked) { closingHooked = true; Closed += (_, _) => StopOurOllama(); }
-        if (SmartOn) _ = StartOllama();
-        else StopOurOllama();
+        if (!SmartOn) StopOurOllama();
+        else if (IsLoaded) _ = CheckSmartReady();
+        else _ = StartOllama();
+    }
+
+    async Task<bool> OllamaAnswers()
+    {
+        try { using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(2)); await ollama.GetStringAsync($"{OllamaApi}/api/version", cts.Token); return true; }
+        catch { return false; }
+    }
+
+    async Task CheckSmartReady()
+    {
+        if (!File.Exists(OllamaExe) && !await OllamaAnswers())
+        {
+            if (MessageBox.Show(this, "Smart prompts uses Ollama, a free program that runs a small AI on your own computer (nothing goes online). It isn't installed.\n\n" +
+                    $"1. Download and install Ollama: {OllamaPage}\n2. Open PowerShell and run one of these:\n{PullLines}\n3. Switch Smart prompts off and on again.\n\n" +
+                    "Until then Smart prompts only translates tags and sentences by rules.\n\nOpen the Ollama download page now? The first command is copied for you.",
+                    "Smart prompts needs Ollama", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
+            {
+                try { Process.Start(new ProcessStartInfo(OllamaPage) { UseShellExecute = true }); } catch { }
+                try { Clipboard.SetText($"ollama pull {BigWriter}"); } catch { }
+            }
+            return;
+        }
+        Note("Starting the local AI for Smart prompts…");
+        if (!await StartOllama()) { Note("Ollama is installed but didn't start. Open Ollama once, then switch Smart prompts off and on again.", true); return; }
+        var model = await SmartModel();
+        if (model == null)
+        {
+            try { Clipboard.SetText($"ollama pull {BigWriter}"); } catch { }
+            MessageBox.Show(this, $"Ollama is running but has no model to write with. Open PowerShell and run one of these:\n{PullLines}\n\n" +
+                "Then switch Smart prompts off and on again. The first command is already copied: paste it with Ctrl+V.",
+                "Smart prompts needs a model", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        if (!Regex.IsMatch(model, "abliterat|uncensor|heretic", RegexOptions.IgnoreCase))
+        {
+            try { Clipboard.SetText($"ollama pull {BigWriter}"); } catch { }
+            MessageBox.Show(this, $"Smart prompts will use {model}, a standard model: it may tone down or refuse adult prompts (then your prompt goes as written).\n\n" +
+                $"For an uncensored one, open PowerShell and run one of these:\n{PullLines}\n\nThe first command is already copied: paste it with Ctrl+V.",
+                "Smart prompts: a standard model", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        Note($"Smart prompts is ready: {model} writes the rewrites, on this computer.");
     }
 
     void Smart_ToolTipOpening(object sender, System.Windows.Controls.ToolTipEventArgs e) =>
