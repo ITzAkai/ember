@@ -137,14 +137,19 @@ public partial class MainWindow
     {
         if (viewing == null) return;
         if (!ready) { ViewerNote.Text = "ComfyUI isn't ready yet."; return; }
-        var s = viewing;
+        Vary(viewing, 0.5);
+    }
+
+    // a variation of a picture: repainted at this strength (0.3 keeps nearly everything, 0.6 changes a lot) with its own prompt and model
+    void Vary(Shot s, double strength)
+    {
         CloseViewer();
         EditMode.IsChecked = true;
         LoadPhoto(s.FilePath);
         // variations in the picture's own look: the model it was made with, when it's still installed
         if (!VideoOn && imageModels.FirstOrDefault(x => x == s.Meta?.Model || separate.TryGetValue(x, out var u) && u.Unet == s.Meta?.Model) is string own) PickModel(own);
         UsePromptOf(s.Meta);
-        StrengthSlider.Value = 0.5;
+        StrengthSlider.Value = strength;
         _ = Generate(newSeed: true);
     }
 }

@@ -54,7 +54,8 @@ public partial class MainWindow
         canvasShot = s;
         canvasBitmap = img;
         // as in the viewer: a video's poster isn't upscaled, edited or animated
-        CanvasUpscaleBtn.Visibility = CanvasEditBtn.Visibility = CanvasVideoBtn.Visibility = s?.IsVideo == true ? Visibility.Collapsed : Visibility.Visible;
+        CanvasUpscaleBtn.Visibility = CanvasEditBtn.Visibility = CanvasVideoBtn.Visibility = CanvasVarySubtleBtn.Visibility = CanvasVaryStrongBtn.Visibility
+            = s?.IsVideo == true ? Visibility.Collapsed : Visibility.Visible;
         return true;
     }
 
@@ -143,6 +144,13 @@ public partial class MainWindow
         Dispatcher.BeginInvoke(() => Upscale_Click(UpscaleBtn, e), DispatcherPriority.Loaded);      // after the viewer is laid out, so the menu sits on its button
     }
     void CanvasVideo_Click(object sender, RoutedEventArgs e) { if (canvasShot == null) return; OpenViewer(canvasShot); MakeVideoFromViewed_Click(sender, e); }
+    // Vary: a new take on the picture without retyping anything; subtle keeps the composition, strong reworks it
+    void CanvasVary_Click(object sender, RoutedEventArgs e)
+    {
+        if (canvasShot == null || canvasShot.IsVideo) return;
+        if (!ready) { Note("ComfyUI isn't ready yet."); return; }
+        Vary(canvasShot, (sender as FrameworkElement)?.Tag as string == "strong" ? 0.6 : 0.3);
+    }
 
     void GalleryRail_Click(object sender, RoutedEventArgs e) => ShowCentre(Centre.Gallery);
 
