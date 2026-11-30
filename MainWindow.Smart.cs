@@ -22,7 +22,9 @@ public partial class MainWindow
     string lastSmart;           // the last rewrite, shown on the switch's tooltip
 
     bool SmartOn => SmartSwitch?.IsChecked == true;
-    bool fastHelper;            // the text model call is Smart prompts': the 4B writer
+    bool fastHelper;            // the text model call is Smart prompts': the 4B writer, and SmartLimit to finish in
+    // how long a picture waits for its rewrite before it goes as written: on a 6 GB card a rewrite took about 4 minutes
+    static readonly TimeSpan SmartLimit = TimeSpan.FromSeconds(30);
 
     // the Qwen3-VL 4B to write with: an uncensored copy (heretic, abliterated) first, as the stock one tones down adult prompts
     string Writer4B => textEncoders.Where(t => PartKind("text_encoders", t) == "qwen3vl_4b")
@@ -66,7 +68,7 @@ public partial class MainWindow
                     maxTokens: toTags ? 140 : 180, temperature: expand ? 0.5 : 0.2);      // short: each word costs time on a small card
             }
             finally { plainHelper = false; fastHelper = false; }
-            if (string.IsNullOrWhiteSpace(rewrite)) return prompt;
+            if (string.IsNullOrWhiteSpace(rewrite)) { smartRewrites[key] = words; return prompt; }       // too slow or failed: this prompt goes as written from now on
             rewrite = rewrite.Trim().Trim('"');
             if (toTags) rewrite = string.Join(", ", UniqueTags(rewrite));
             smartRewrites[key] = rewrite;

@@ -852,7 +852,7 @@ public partial class MainWindow : Window
             if (!r.IsSuccessStatusCode || j?["error"] != null) throw new Exception(j?["error"]?["message"]?.GetValue<string>() ?? $"HTTP {(int)r.StatusCode}");
             var id = j["prompt_id"].GetValue<string>();
             string text = null;
-            for (var until = DateTime.Now.AddMinutes(5); text == null; )      // it queues behind any images still being made
+            for (var until = DateTime.Now + (fastHelper ? SmartLimit : TimeSpan.FromMinutes(5)); text == null; )      // it queues behind any images still being made
             {
                 await Task.Delay(1000);
                 var h = JsonNode.Parse(await http.GetStringAsync($"/history/{id}"))?[id];
@@ -861,7 +861,13 @@ public partial class MainWindow : Window
                     case "success": text = h["outputs"]?["3"]?["text"]?[0]?.GetValue<string>()?.Trim().Trim('"') ?? ""; break;
                     case "error": throw new Exception("ComfyUI couldn't run the text model");
                 }
-                if (text == null && DateTime.Now > until) throw new Exception("it took too long");
+                if (text == null && DateTime.Now > until)
+                {
+                    // given up on: taken out of the queue, or stopped if it's the one running, so the picture after it isn't held up
+                    try { await http.PostAsync("/queue", new StringContent(new JsonObject { ["delete"] = new JsonArray(id) }.ToJsonString(), Encoding.UTF8, "application/json")); } catch { }
+                    try { await http.PostAsync("/interrupt", new StringContent(new JsonObject { ["prompt_id"] = id }.ToJsonString(), Encoding.UTF8, "application/json")); } catch { }
+                    throw new Exception("it took too long");
+                }
             }
             if (text == "") throw new Exception("the model gave an empty answer");
             if (te == qwenTe || !Declined.IsMatch(text)) return text;
