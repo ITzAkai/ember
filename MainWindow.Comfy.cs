@@ -629,6 +629,11 @@ public partial class MainWindow
         {
             g["4"] = Node("CheckpointLoaderSimple", new() { ["ckpt_name"] = (string)ModelBox.SelectedItem });
             (model, clip, vae) = (Link("4", 0), Link("4", 1), Link("4", 2));
+            if (Pony)       // Pony was trained on the second-to-last CLIP layer: on the last it follows the prompt more loosely
+            {
+                g["clipskip"] = Node("CLIPSetLastLayer", new() { ["clip"] = clip, ["stop_at_clip_layer"] = -2 });
+                clip = Link("clipskip", 0);
+            }
         }
         var words = prompt + (looks is { Length: > 0 } ? ", " + looks : "");        // looks: what the reference character looks like
         if (!plain) words = Precise(words);                     // before the style, which would bury the order in its own words
