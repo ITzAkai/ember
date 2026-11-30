@@ -1,9 +1,17 @@
-// Smart prompts: a prompt in the other kind of words than the model reads is translated on its way there, instantly and by rules
-// (no AI: a text model on a 6 GB card took minutes), never in the prompt box. Tag-trained models (SDXL, Pony, Illustrious, NoobAI,
-// Anima) get a sentence prompt as tag phrases, without the little words that carry nothing for them; the sentence models (FLUX,
-// Krea 2, Qwen-Image, MOSS-Image, Fibo) get tags as words: "1girl, 1boy" means little to them, "a woman and a man" a lot.
-// Every word the user wrote that carries meaning stays (an AI rewrite once turned "the edge of the bed" into "on the bed").
-// LoRA tags (<lora:…>) stay as they were; Precise prompts and Max realism then work on the result.
+// Smart prompts: the prompt rewritten on its way to the model, never in the prompt box, by a small local AI (Ollama): sentences
+// become tags for the tag-trained models (SDXL, Pony, Illustrious, NoobAI, Anima), tags become sentences for the sentence models
+// (FLUX, Krea 2, Qwen-Image, MOSS-Image, Fibo), and a short idea is filled out with setting, light and framing.
+// Ollama holds its small model whole in graphics memory and writes in seconds (ComfyUI's own text model streams in piece by piece
+// for every word: about 4 minutes on a 6 GB card); keep_alive 0 hands the memory back to the picture model right after.
+// The switch runs the AI: on starts Ollama's server (no window), off and closing Ember stop it (one the user started stays).
+// A rewrite must keep the user's details: every meaningful word survives, and no colour or person is added (an earlier rewrite
+// turned "the edge of the bed" into "on the bed" and changed a hair colour). One that doesn't is asked again, naming the words;
+// failing that, the rules-only translation goes instead, which can't change anything.
+using System.Diagnostics;
+using System.IO;
+using System.Net.Http;
+using System.Text;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Windows;
 
@@ -11,30 +19,151 @@ namespace ImageForge;
 
 public partial class MainWindow
 {
-    string lastSmart;           // the last translation, shown on the switch's tooltip
-    bool fastHelper;            // a text model call that should use the 4B writer (Improve prompt and the like, when picked)
+    const string KeepDetails = " Copy every colour, number, position (such as edge of, behind, on top of, next to), body part, piece of clothing and action exactly as the user wrote it. " +
+        "Never replace a colour or add one, never move a person or an object, never add or remove a person.";
+    const string ToTagsSystem = "Convert the user's picture description into comma-separated Danbooru-style tags for an image model trained on tags. " +
+        "Order: the number of people (1girl, 1boy, 2girls), then each person's appearance, hair, eyes, body and clothing, then their pose, action and expression, " +
+        "then the setting and background, then lighting and framing, then style. Keep every detail the user gave and add nothing they didn't say." + KeepDetails +
+        " Keep words starting with @ exactly as written. Reply with the tags only, separated by commas.";
+    const string ToSentencesSystem = "Rewrite the user's comma-separated image tags as a clear, natural description for an image model that reads plain sentences. " +
+        "Say how many people there are and who they are, what each one looks like and wears, what they are doing, where it is, the lighting and framing, then the style. " +
+        "Keep every detail the user gave and add nothing they didn't say." + KeepDetails + " Keep words starting with @ exactly as written. " +
+        "Reply with the description only, in one to four sentences.";
+    // a short idea also gets what a good picture needs around it, never about the people in it
+    const string ExpandShort = " The user's idea is short: also add the details a strong picture needs around it (setting details, lighting, framing, mood, image quality), " +
+        "but add nothing about the people: no colours, hair, eyes, body or clothing they didn't write.";
+
+    readonly Dictionary<string, string> smartRewrites = new();
+    string lastSmart;           // the last rewrite, shown on the switch's tooltip
+    bool fastHelper;            // a ComfyUI text model call that should use the 4B writer
+    Process ourOllama;          // the Ollama server Ember started (and stops); null when it was already running or isn't installed
+    bool smartNoted;
 
     bool SmartOn => SmartSwitch?.IsChecked == true;
 
-    // the Qwen3-VL 4B to write with: an uncensored copy (heretic, abliterated) first, as the stock one tones down adult prompts
+    // the Qwen3-VL 4B to write with in ComfyUI (Improve prompt's fast choice): an uncensored copy first
     string Writer4B => textEncoders.Where(t => PartKind("text_encoders", t) == "qwen3vl_4b")
         .OrderByDescending(t => Regex.IsMatch(t, "heretic|abliterat|uncensor", RegexOptions.IgnoreCase)).FirstOrDefault() ?? kreaTe;
 
-    // the prompt in the model's kind of words: as written when it already is, or when Smart prompts is off
-    Task<string> SmartPrompt(string prompt)
+    // ---------------- the local AI ----------------
+    static string OllamaExe => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Ollama", "ollama.exe");
+
+    // Ollama's server alone (no window, no tray icon); true when it answers
+    async Task<bool> StartOllama()
     {
-        if (!SmartOn) return Task.FromResult(prompt);
-        var loras = string.Join(" ", LoraTag.Matches(prompt).Select(m => m.Value));
-        var words = LoraTag.Replace(prompt, "").Trim().Trim(',').Trim();
-        if (words == "") return Task.FromResult(prompt);
-        bool tags = IsTagPrompt(words);
-        string result = TagModel && !tags ? SentencesToTags(words) : !TagModel && tags ? TagsToSentence(words) : null;
-        if (result == null) return Task.FromResult(prompt);
-        lastSmart = result;
-        return Task.FromResult(loras == "" ? result : result + " " + loras);
+        if ((await OllamaModels()).Count > 0) return true;                   // running already (perhaps the user's own)
+        if (!File.Exists(OllamaExe)) return false;
+        try { ourOllama = Process.Start(new ProcessStartInfo(OllamaExe, "serve") { UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden }); }
+        catch { return false; }
+        for (int i = 0; i < 20; i++) { await Task.Delay(500); if ((await OllamaModels()).Count > 0) return true; }
+        return false;
     }
 
-    // the little words a tag model gets nothing from: articles, "is/are", "there is"
+    // the server Ember started, stopped (with the model runner it spawned); one the user started is left alone
+    void StopOurOllama()
+    {
+        try { if (ourOllama is { HasExited: false }) ourOllama.Kill(entireProcessTree: true); } catch { }
+        ourOllama = null;
+    }
+
+    // the model to write with: the one picked as the prompt helper, an uncensored one, then Qwen, then Llama
+    async Task<string> SmartModel()
+    {
+        if (!await StartOllama()) return null;
+        var models = await OllamaModels();
+        if (settings.HelperModel?.StartsWith("Ollama: ") == true && models.Contains(settings.HelperModel["Ollama: ".Length..])) return settings.HelperModel["Ollama: ".Length..];
+        return models.FirstOrDefault(m => Regex.IsMatch(m, "abliterat|uncensor|heretic", RegexOptions.IgnoreCase))
+            ?? models.FirstOrDefault(m => m.StartsWith("qwen", StringComparison.OrdinalIgnoreCase)) ?? models.FirstOrDefault(m => m.StartsWith("llama3", StringComparison.OrdinalIgnoreCase));
+    }
+
+    async Task<string> AskOllamaQuick(string model, string prompt, string system, double temperature, int maxTokens)
+    {
+        var body = new JsonObject
+        {
+            ["model"] = model, ["system"] = system, ["prompt"] = prompt, ["stream"] = false, ["keep_alive"] = 0,
+            ["options"] = new JsonObject { ["temperature"] = temperature, ["num_predict"] = maxTokens },
+        };
+        using var r = await ollama.PostAsync($"{OllamaApi}/api/generate", new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"));
+        r.EnsureSuccessStatusCode();
+        var text = JsonNode.Parse(await r.Content.ReadAsStringAsync())?["response"]?.ToString() ?? "";
+        return Regex.Replace(text, @"<think>.*?</think>", "", RegexOptions.Singleline).Trim().Trim('"');
+    }
+
+    // ---------------- the rewrite ----------------
+    // what to do with these words: write them as tags or sentences, and whether to fill out a short idea; null: leave as written
+    (bool Tags, bool Expand)? SmartTarget(string words)
+    {
+        int count = Tags(words).Where(t => !QualityTag.IsMatch(TagKey(t))).Sum(t => t.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length);
+        if (count == 0) return null;
+        bool expand = count <= 12;
+        bool tags = IsTagPrompt(words);
+        if (TagModel ? !tags || expand : tags || expand) return (TagModel, expand);
+        return null;
+    }
+
+    async Task<string> SmartPrompt(string prompt)
+    {
+        if (!SmartOn) return prompt;
+        var loras = string.Join(" ", LoraTag.Matches(prompt).Select(m => m.Value));
+        var words = LoraTag.Replace(prompt, "").Trim().Trim(',').Trim();
+        if (SmartTarget(words) is not var (toTags, expand)) return prompt;
+        var key = (toTags ? "tags|" : "sentences|") + (expand ? "full|" : "") + words;
+        if (!smartRewrites.TryGetValue(key, out var rewrite))
+        {
+            rewrite = null;
+            if (await SmartModel() is string model)
+            {
+                var system = (toTags ? ToTagsSystem : ToSentencesSystem) + (expand ? ExpandShort : "");
+                for (int attempt = 0; attempt < 2 && rewrite == null; attempt++)
+                {
+                    string answer;
+                    try { answer = await AskOllamaQuick(model, words, system, attempt == 0 ? (expand ? 0.4 : 0.1) : 0.0, toTags ? 180 : 220); }
+                    catch { break; }
+                    answer = answer.Trim().Trim('"');
+                    if (toTags) answer = string.Join(", ", UniqueTags(answer));
+                    if (Faithful(words, answer)) rewrite = answer;
+                    // asked once more, naming what it dropped or added
+                    else system += $" These words must appear in your answer: {string.Join(", ", MissingWords(words, answer))}. Use no colour that isn't in the user's words.";
+                }
+            }
+            else if (!smartNoted) { smartNoted = true; Note("Smart prompts needs Ollama for its AI rewrites; until then it only translates tags and sentences."); }
+            // no AI, or its rewrites changed the user's details: the rules-only translation, which keeps every word
+            rewrite ??= TagModel && !IsTagPrompt(words) ? SentencesToTags(words) : !TagModel && IsTagPrompt(words) ? TagsToSentence(words) : words;
+            smartRewrites[key] = rewrite;
+        }
+        lastSmart = rewrite;
+        return loras == "" ? rewrite : rewrite + " " + loras;
+    }
+
+    // ---------------- keeping the user's details ----------------
+    // small linking words that don't carry a detail
+    static readonly HashSet<string> LinkWords = new(["the", "and", "with", "her", "his", "she", "him", "they", "them", "their", "are", "was", "were", "has", "have", "had",
+        "for", "from", "into", "onto", "over", "under", "near", "this", "that", "very", "while", "who", "its", "there", "then", "but", "not", "which", "being", "been",
+        "some", "any", "one", "all", "each", "out", "off", "about", "also", "just", "can", "will", "would", "should", "make", "made", "picture", "image", "photo", "showing", "shows"]);
+    static readonly Regex ColourWord = new(@"\b(blonde?|brunette|redhead|ginger|auburn|black|brown|white|silver|grey|gray|golden|gold|red|pink|blue|green|purple|violet|orange|yellow|teal|cyan|platinum)\b", RegexOptions.IgnoreCase);
+    static readonly Regex PersonWord = new(@"\b(man|men|woman|women|girl|girls|boy|boys|\dgirls?|\dboys?)\b", RegexOptions.IgnoreCase);
+
+    // the user's meaningful words the rewrite lost (word forms may change: "handcuffed" -> "handcuffs", "blonde" -> "blond", so five letters are looked for)
+    static List<string> MissingWords(string original, string rewrite)
+    {
+        var have = rewrite.ToLowerInvariant();
+        return Regex.Matches(original.ToLowerInvariant(), @"[a-z][a-z'-]{2,}").Select(m => m.Value.Trim('\'', '-'))
+            .Where(w => w.Length >= 3 && !LinkWords.Contains(w) && !have.Contains(w.Length > 5 ? w[..5] : w)).Distinct().ToList();
+    }
+
+    // every detail kept, and no colour or kind of person the user didn't write
+    static bool Faithful(string original, string rewrite)
+    {
+        if (string.IsNullOrWhiteSpace(rewrite) || MissingWords(original, rewrite).Count > 0) return false;
+        var colours = ColourWord.Matches(original).Select(m => m.Value.ToLowerInvariant().TrimEnd('e')).ToHashSet();
+        if (ColourWord.Matches(rewrite).Any(m => !colours.Contains(m.Value.ToLowerInvariant().TrimEnd('e')))) return false;
+        var people = PersonWord.Matches(original).Select(m => PersonKind(m.Value)).ToHashSet();
+        return PersonWord.Matches(rewrite).All(m => people.Contains(PersonKind(m.Value)));
+    }
+
+    static string PersonKind(string w) => Regex.IsMatch(w, "wom|girl", RegexOptions.IgnoreCase) ? "f" : "m";
+
+    // ---------------- the rules-only translation (no AI: it can't change anything) ----------------
     static readonly Regex Filler = new(@"\b(a|an|the|is|are|was|were|be|being|there|it's|its)\b", RegexOptions.IgnoreCase);
 
     // "A blonde woman is sitting on the edge of the bed. The man is handcuffed." -> "blonde woman sitting on edge of bed, man handcuffed"
@@ -46,7 +175,7 @@ public partial class MainWindow
         return string.Join(", ", pieces);
     }
 
-    // "1girl, 1boy, long_hair, kissing" -> "a woman and a man: long hair, kissing."
+    // "1girl, 1boy, long_hair, kissing" -> "A woman and a man: long hair, kissing."
     static string TagsToSentence(string text)
     {
         var tags = UniqueTags(text);
@@ -72,19 +201,34 @@ public partial class MainWindow
         return quality.Count == 0 ? sentence : string.Join(", ", quality) + (sentence == "" ? "" : ". " + sentence);
     }
 
-    // --selftest part: the translations keep every meaningful word, and only change the form
+    // --selftest part: the guard keeps details (words, colours, people), and the rules-only translations keep every word
     static bool SelfTestSmart() =>
-        SentencesToTags("A blonde woman is sitting on the edge of the bed. The man is handcuffed.") == "blonde woman sitting on edge of bed, man handcuffed"
-        && SentencesToTags("a man kisses a woman, while rain falls") == "man kisses woman, rain falls"
+        Faithful("a blonde woman sitting on the edge of the bed, man is handcuffed", "1boy, 1girl, blonde hair, woman, sitting, edge of bed, man, handcuffs")
+        && !Faithful("a blonde woman sitting on the edge of the bed", "1girl, brown hair, woman, sitting on bed")
+        && !Faithful("a woman on a beach at sunset", "a brunette woman on a sandy beach at sunset, warm light")
+        && !Faithful("a woman on a beach", "a woman and a man on a beach")
+        && Faithful("a woman on a beach at sunset", "A woman standing on a beach at sunset, warm golden-hour light, wide shot") == false     // "golden" is a colour she didn't write
+        && Faithful("a woman on a beach at sunset", "A woman standing on a beach at sunset, warm light, wide shot")
+        && MissingWords("woman with red lipstick", "a woman smiling").SequenceEqual(new[] { "red", "lipstick" })
+        && SentencesToTags("A blonde woman is sitting on the edge of the bed. The man is handcuffed.") == "blonde woman sitting on edge of bed, man handcuffed"
         && TagsToSentence("1girl, 1boy, long_hair, kissing, beach") == "A woman and a man: long hair, kissing, beach."
-        && TagsToSentence("masterpiece, 2girls, red hair") == "masterpiece. Two women: red hair."
-        && TagsToSentence("red hair, smiling, beach") == "Red hair, smiling, beach.";
+        && TagsToSentence("masterpiece, 2girls, red hair") == "masterpiece. Two women: red hair.";
 
-    // remembered with the other settings when they're saved (it's set while the window loads, before settings may exist)
-    void Smart_Changed(object sender, RoutedEventArgs e) { if (settings != null) settings.SmartPromptsOn = SmartOn; }
+    // ---------------- the switch ----------------
+    bool closingHooked;
+
+    // on starts the local AI, off stops the one Ember started; remembered with the other settings
+    void Smart_Changed(object sender, RoutedEventArgs e)
+    {
+        if (settings != null) settings.SmartPromptsOn = SmartOn;
+        if (!closingHooked) { closingHooked = true; Closed += (_, _) => StopOurOllama(); }
+        if (SmartOn) _ = StartOllama();
+        else StopOurOllama();
+    }
 
     void Smart_ToolTipOpening(object sender, System.Windows.Controls.ToolTipEventArgs e) =>
-        SmartSwitch.ToolTip = "Instantly puts your prompt in the kind of words the model reads best, without changing the prompt box: sentences become tag phrases " +
-            "for SDXL, Pony, Illustrious and Anima models; tags like 1girl become words (\"a woman\") for FLUX, Krea 2, Qwen-Image and MOSS-Image. " +
-            "Every word you wrote stays; no AI, no waiting." + (lastSmart == null ? "" : "\n\nLast translation: " + lastSmart);
+        SmartSwitch.ToolTip = "Rewrites your prompt for the model with a small local AI (Ollama), without changing the prompt box: sentences become tags for SDXL, Pony, " +
+            "Illustrious and Anima models; tags become sentences for FLUX, Krea 2, Qwen-Image and MOSS-Image; a short idea gets setting, light and framing. " +
+            "Your details are checked: a rewrite that drops a word or adds a colour or a person isn't used. On starts the AI, off stops it." +
+            (lastSmart == null ? "" : "\n\nLast rewrite: " + lastSmart);
 }
