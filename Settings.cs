@@ -42,6 +42,7 @@ public class Settings
     public bool MaxRealism { get; set; }                         // photo-look words added when a picture is made (MainWindow.Realism.cs)
     public bool PrecisePrompts { get; set; } = true;             // the prompt tidied on its way to the model (MainWindow.Precision.cs)
     public bool AdvancedMode { get; set; }                       // false: the simple panel (MainWindow.Simple.cs)
+    public bool SmartPrompts { get; set; } = true;               // prompts rewritten into the model's own kind of words (MainWindow.Smart.cs)
     public double Strength { get; set; } = 0.6;
     public HashSet<string> Favorites { get; set; } = new();     // file names in output/forge
     public int CardSize { get; set; } = 250;                     // gallery picture width to aim for (Ctrl+scroll)

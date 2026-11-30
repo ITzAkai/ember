@@ -548,8 +548,11 @@
                 </StackPanel>
               </Button>
               </WrapPanel>
-              <!-- the two prompt switches: a row of their own under the choices -->
+              <!-- the prompt switches: a row of their own under the choices -->
               <WrapPanel Margin="0,10,0,0">
+              <CheckBox x:Name="SmartSwitch" Style="{StaticResource Switch}" Foreground="{DynamicResource Ink}" FontSize="13" Content="Smart prompts"
+                        VerticalAlignment="Center" Margin="0,0,24,8" Checked="Smart_Changed" Unchecked="Smart_Changed" ToolTipOpening="Smart_ToolTipOpening"
+                        ToolTip="Rewrites a prompt that's in the wrong kind of words for the model."/>
               <CheckBox x:Name="PreciseSwitch" Style="{StaticResource Switch}" Foreground="{DynamicResource Ink}" FontSize="13" Content="Precise prompts"
                         VerticalAlignment="Center" Margin="0,0,24,0" Checked="Precise_Changed" Unchecked="Precise_Changed"
                         ToolTip="Tidies the prompt on its way to the model, without changing the prompt box: adds 1boy/1girl when a man and a woman are described, puts quality tags and the people count first, sends repeats once, and takes words you asked for out of the negative. Takes no time."/>

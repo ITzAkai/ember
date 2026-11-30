@@ -40,7 +40,33 @@ public partial class MainWindow
     string[] TrainedQuality => Pony ? PonyQuality : Anima ? AnimaQuality : Sdxl && AnimeModel ? IllustriousQuality : [];
 
     string Precise(string prompt) => !PreciseOn || prompt.Trim() == "" ? prompt
-        : TagModel && IsTagPrompt(prompt) ? PreciseTags(prompt, TrainedQuality) : PreciseSentence(prompt);
+        : TagModel && IsTagPrompt(prompt) ? PreciseTags(prompt, TrainedQuality, ActiveTriggers()) : WithTriggers(PreciseSentence(prompt), ActiveTriggers());
+
+    // the trigger words of the LoRAs switched on, when they're the LoRA's own made-up word: most LoRAs barely work without theirs.
+    // Only distinctive ones ("l3n0v0", "@SemiR3realism", "addmicrodetails", "s1_dram"): ordinary trigger phrases ("completely nude woman")
+    // would change what's in the picture, so they stay the user's choice. Two at most from each LoRA.
+    List<string> ActiveTriggers()
+    {
+        var fit = LorasForModel.ToHashSet();
+        return CurrentLoras().Where(l => fit.Contains(l.Name) && l.Strength > 0)
+            .SelectMany(l => (loraInfo.GetValueOrDefault(l.Name)?.Trigger ?? []).Where(DistinctiveTrigger).Take(2)).Distinct().ToList();
+    }
+
+    static bool DistinctiveTrigger(string t)
+    {
+        t = t.Trim().TrimEnd(',');
+        return t.Length >= 4 && !t.Contains(' ') && !CountTag.IsMatch(TagKey(t)) && !QualityTag.IsMatch(TagKey(t))
+            && (t.Contains('@') || t.Contains('_') || t.Any(char.IsDigit) || t.Skip(1).Any(char.IsUpper) || t.Length >= 10);
+    }
+
+    // a sentence prompt: the triggers it doesn't have yet, in front (after a "Two people:" opener)
+    static string WithTriggers(string prompt, List<string> triggers)
+    {
+        var missing = triggers.Where(t => !prompt.Contains(t, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (missing.Count == 0) return prompt;
+        var opener = Regex.Match(prompt, @"^(Two|Three|Four|Five|Six) people: ").Value;
+        return opener + string.Join(", ", missing) + ". " + prompt[opener.Length..];
+    }
 
     // how many men and women the words name, or null when that can't be told
     static (int Men, int Women)? CountPeople(string text)
@@ -60,7 +86,7 @@ public partial class MainWindow
         return (Math.Min(men, 6), Math.Min(women, 6));
     }
 
-    static string PreciseTags(string prompt, string[] trainedQuality)
+    static string PreciseTags(string prompt, string[] trainedQuality, List<string> triggers = null)
     {
         var tags = UniqueTags(prompt);
         var quality = tags.Where(t => QualityTag.IsMatch(TagKey(t))).ToList();
@@ -80,7 +106,11 @@ public partial class MainWindow
                 counts.RemoveAll(c => TagKey(c) is "solo" or "solo focus");        // more than one person isn't solo
             }
         }
-        return string.Join(", ", quality.Concat(counts).Concat(rest));
+        // LoRA triggers right after the people count, where they weigh most; ones the user already wrote move up there too
+        var keys = (triggers ?? []).Select(TagKey).ToHashSet();
+        var triggerTags = (triggers ?? []).Select(t => rest.FirstOrDefault(r => TagKey(r) == TagKey(t)) ?? t).ToList();
+        rest.RemoveAll(r => keys.Contains(TagKey(r)));
+        return string.Join(", ", quality.Concat(counts).Concat(triggerTags).Concat(rest));
     }
 
     static string PreciseSentence(string prompt)
@@ -133,6 +163,11 @@ public partial class MainWindow
             && PreciseSentence("A woman reading") == "A woman reading"
             && PreciseSentence("A crowd of people, a man waving") == "A crowd of people, a man waving"
             && StripPrecise("Three people: A man and two women") == "A man and two women"
+            && PreciseTags("woman, man, beach, l3n0v0", AnimaQuality, ["l3n0v0", "@SemiR3realism"]) == "masterpiece, best quality, 1boy, 1girl, l3n0v0, @SemiR3realism, woman, man, beach"
+            && WithTriggers("Two people: A man and a woman", ["l3n0v0"]) == "Two people: l3n0v0. A man and a woman"
+            && WithTriggers("A woman, l3n0v0 style", ["l3n0v0"]) == "A woman, l3n0v0 style"
+            && DistinctiveTrigger("l3n0v0") && DistinctiveTrigger("@SemiR3realism") && DistinctiveTrigger("addmicrodetails") && DistinctiveTrigger("s1_dram")
+            && !DistinctiveTrigger("completely nude woman") && !DistinctiveTrigger("nipples") && !DistinctiveTrigger("1girl") && !DistinctiveTrigger("masterpiece")
             && RemoveConflicts("nude, blurry, young, child, bad hands", "1girl, nude, young woman, blurry background") == "young, child, bad hands"
             && RemoveConflicts("worst quality, anime", "a fox") == "worst quality, anime";
     }

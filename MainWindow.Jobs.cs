@@ -169,6 +169,7 @@ public partial class MainWindow
         // the words as checked above go into every picture, even if the boxes are edited while the later ones wait their turn
         string prompt = PromptBox.Text, negative = NegativeBox.Text, left = CoupleLeftBox.Text.Trim(), right = CoupleRightBox.Text.Trim();
         bool runWorkflow = !edit && expand == null && UsingWorkflow;
+        if (!edit && expand == null && !runWorkflow) prompt = await SmartPrompt(prompt);      // new pictures: in the model's own kind of words
         await Enqueue(count, async job =>
         {
             if (runWorkflow) return new JsonObject { ["prompt"] = WorkflowGraph(seed + job.Number, prompt, negative), ["client_id"] = clientId };
