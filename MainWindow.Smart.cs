@@ -72,7 +72,8 @@ public partial class MainWindow
         if (!await StartOllama()) return null;
         var models = await OllamaModels();
         if (settings.HelperModel?.StartsWith("Ollama: ") == true && models.Contains(settings.HelperModel["Ollama: ".Length..])) return settings.HelperModel["Ollama: ".Length..];
-        return models.FirstOrDefault(m => Regex.IsMatch(m, "abliterat|uncensor|heretic", RegexOptions.IgnoreCase))
+        // an uncensored one first (a standard one tones down or refuses adult prompts), its text-only build before one with picture reading
+        return models.Where(m => Regex.IsMatch(m, "abliterat|uncensor|heretic", RegexOptions.IgnoreCase)).OrderByDescending(m => m.Contains("text", StringComparison.OrdinalIgnoreCase)).FirstOrDefault()
             ?? models.FirstOrDefault(m => m.StartsWith("qwen", StringComparison.OrdinalIgnoreCase)) ?? models.FirstOrDefault(m => m.StartsWith("llama3", StringComparison.OrdinalIgnoreCase));
     }
 
@@ -80,7 +81,7 @@ public partial class MainWindow
     {
         var body = new JsonObject
         {
-            ["model"] = model, ["system"] = system, ["prompt"] = prompt, ["stream"] = false, ["keep_alive"] = 0,
+            ["model"] = model, ["system"] = system, ["prompt"] = prompt, ["stream"] = false, ["keep_alive"] = 0, ["think"] = false,     // Qwen 3.5: answer, don't reason first
             ["options"] = new JsonObject { ["temperature"] = temperature, ["num_predict"] = maxTokens },
         };
         using var r = await ollama.PostAsync($"{OllamaApi}/api/generate", new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"));
