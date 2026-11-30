@@ -249,18 +249,51 @@ public partial class MainWindow
         return null;
     }
 
+    // a Wan GGUF's input channels (16 text-to-video, 36 picture-to-video), from its header's binary shape rather than safetensors' text:
+    // the converter's own record of a 5-D tensor's shape when it kept one ("comfy.gguf.orig_shape.patch_embedding.weight", an integer
+    // array in PyTorch order: [out, in, …]), else the tensor's entry itself (n_dims, then the sizes in ggml's reversed order: […, in, out]).
+    // 0 when neither is found
+    static long GgufWanInputs(byte[] b, string keys)
+    {
+        try
+        {
+            const string orig = "comfy.gguf.orig_shape.patch_embedding.weight";
+            int at = keys.IndexOf(orig, StringComparison.Ordinal);
+            if (at >= 0)
+            {
+                int p = at + orig.Length;
+                uint elem = BinaryPrimitives.ReadUInt32LittleEndian(b.AsSpan(p + 4));        // after the value type (an array)
+                long count = BinaryPrimitives.ReadInt64LittleEndian(b.AsSpan(p + 8));
+                if (count >= 2)
+                    return elem is 10 or 11 ? BinaryPrimitives.ReadInt64LittleEndian(b.AsSpan(p + 16 + 8)) : BinaryPrimitives.ReadInt32LittleEndian(b.AsSpan(p + 16 + 4));
+            }
+            const string name = "patch_embedding.weight";
+            for (int i = keys.IndexOf(name, StringComparison.Ordinal); i >= 0; i = keys.IndexOf(name, i + 1, StringComparison.Ordinal))
+            {
+                if (i > 0 && keys[i - 1] == '.') continue;                    // inside another key (the orig_shape one)
+                int p = i + name.Length;
+                uint dims = BinaryPrimitives.ReadUInt32LittleEndian(b.AsSpan(p));
+                if (dims is >= 2 and <= 8) return BinaryPrimitives.ReadInt64LittleEndian(b.AsSpan(p + 4 + 8 * ((int)dims - 2)));
+            }
+        }
+        catch { }
+        return 0;
+    }
+
     static string FamilyOfFile(string file)
     {
         try
         {
             using var f = File.OpenRead(file);
             string keys;
+            byte[] gguf = null;
             if (file.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase))
             {
                 // GGUF keeps the original tensor names (length-prefixed) near the start of the file
                 var start = new byte[Math.Min(f.Length, 8 << 20)]; f.ReadExactly(start);
                 keys = Encoding.Latin1.GetString(start);
                 if (!keys.StartsWith("GGUF")) return null;
+                gguf = start;
             }
             else
             {
@@ -278,6 +311,7 @@ public partial class MainWindow
             if (Regex.IsMatch(keys, @"txt_in\.text_norm\.weight(?![\w.])")) return "qwen_image";
             // Wan 2.1 text-to-video takes 16 latent channels in; picture-to-video (Fun InP) 36: the start picture's latent and mask too.
             // Wan 2.2 5B (48, its own VAE) isn't supported.
+            if (gguf != null) return GgufWanInputs(gguf, keys) switch { 16 => "wan", 36 => "wan_i2v", _ => null };
             var wan = Regex.Match(keys, @"patch_embedding\.weight""\s*:\s*\{[^}]*""shape""\s*:\s*\[\s*\d+\s*,\s*(\d+)");
             return !wan.Success ? null : wan.Groups[1].Value switch { "16" => "wan", "36" => "wan_i2v", _ => null };
         }

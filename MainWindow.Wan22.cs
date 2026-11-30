@@ -111,8 +111,28 @@ public partial class MainWindow
         }, "Filming · step", "Starting");
     }
 
+    // --selftest part: a Wan GGUF's family from its binary tensor entry (as in the DaSiWa files: n_dims 5, sizes 2,2,1,36,5120)
+    static bool SelfTestGgufWan()
+    {
+        var file = Path.Combine(Path.GetTempPath(), "imageforge-selftest-wan.gguf");
+        try
+        {
+            using (var w = new BinaryWriter(File.Create(file)))
+            {
+                w.Write("GGUF"u8.ToArray()); w.Write(3u); w.Write(1L); w.Write(0L);
+                var name = "patch_embedding.weight"u8.ToArray();
+                w.Write((long)name.Length); w.Write(name); w.Write(5u);
+                foreach (long d in new long[] { 2, 2, 1, 36, 5120 }) w.Write(d);
+                w.Write(new byte[64]);
+            }
+            return FamilyOfFile(file) == "wan_i2v";
+        }
+        catch { return false; }
+        finally { try { File.Delete(file); } catch { } }
+    }
+
     // --selftest part: High and Low pair by name in any case; a file without "high" has no partner
-    static bool SelfTestWan22() =>
+    static bool SelfTestWan22() => SelfTestGgufWan() &&
         Wan22LowName("DasiwaWAN22I2V14BLightspeed_snatchkissHighV11_full_q4KM.gguf") == "DasiwaWAN22I2V14BLightspeed_snatchkissLowV11_full_q4KM.gguf"
         && Wan22LowName("Wan_2.2_I2V_SVI_2_PRO_HighNoise_8steps_fp8.safetensors") == "Wan_2.2_I2V_SVI_2_PRO_LowNoise_8steps_fp8.safetensors"
         && Wan22LowName("sub\\wan2.2_i2v_high_noise_14B_fp8.safetensors") == "sub\\wan2.2_i2v_low_noise_14B_fp8.safetensors"
