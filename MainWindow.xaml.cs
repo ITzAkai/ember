@@ -852,7 +852,7 @@ public partial class MainWindow : Window
             if (!r.IsSuccessStatusCode || j?["error"] != null) throw new Exception(j?["error"]?["message"]?.GetValue<string>() ?? $"HTTP {(int)r.StatusCode}");
             var id = j["prompt_id"].GetValue<string>();
             string text = null;
-            for (var until = DateTime.Now + (fastHelper ? SmartLimit : TimeSpan.FromMinutes(5)); text == null; )      // it queues behind any images still being made
+            for (var until = DateTime.Now.AddMinutes(5); text == null; )      // it queues behind any images still being made
             {
                 await Task.Delay(1000);
                 var h = JsonNode.Parse(await http.GetStringAsync($"/history/{id}"))?[id];

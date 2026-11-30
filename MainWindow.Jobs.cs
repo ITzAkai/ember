@@ -176,16 +176,8 @@ public partial class MainWindow
         await Enqueue(count, async job =>
         {
             if (runWorkflow) return new JsonObject { ["prompt"] = WorkflowGraph(seed + job.Number, prompt, negative), ["client_id"] = clientId };
-            // new pictures in the model's own kind of words: rewritten here, inside the job, so its placeholder shows the moment
-            // Generate is pressed (waiting before it, a first press looked like it did nothing); the rewrite is kept, so later ones are instant
-            if (!edit && expand == null)
-            {
-                var slot = job.Slots.FirstOrDefault();
-                var was = slot?.Progress;
-                if (slot != null && SmartOn) slot.Progress = "Smart prompts: rewriting…";     // not a silent "Starting" while the writer works
-                prompt = await SmartPrompt(prompt);
-                if (slot != null && slot.Progress == "Smart prompts: rewriting…") slot.Progress = was;
-            }
+            // new pictures in the model's own kind of words
+            if (!edit && expand == null) prompt = await SmartPrompt(prompt);         // instant: rules, no AI
             string image = null, keep = null;
             bool masked = false, small = false;
             double? denoise = null;
