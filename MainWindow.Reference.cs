@@ -96,6 +96,40 @@ public partial class MainWindow
         }
     }
 
+    // Qwen-Image only: pick Qwen-Image 2.1 as the model while pictures are used (its LoRAs list instead), and back to the earlier model when off
+    string modelBeforeQwenOnly;
+    bool fillingQwenOnly;
+
+    void ShowQwenOnly()
+    {
+        if (QwenOnlySwitch == null) return;
+        bool show = references.Count > 0 && QwenForReferences != null && CreateMode.IsChecked == true && !VideoOn;
+        QwenOnlySwitch.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        fillingQwenOnly = true;
+        QwenOnlySwitch.IsChecked = Qwen;
+        fillingQwenOnly = false;
+    }
+
+    void QwenOnly_Changed(object sender, RoutedEventArgs e)
+    {
+        if (fillingQwenOnly || !IsLoaded) return;
+        if (QwenOnlySwitch.IsChecked == true)
+        {
+            if (Qwen || QwenForReferences is not string qwen) return;
+            modelBeforeQwenOnly = ModelBox.SelectedItem as string;
+            ModelBox.SelectedItem = qwen;
+        }
+        else
+        {
+            var back = modelBeforeQwenOnly != null && ModelBox.Items.Contains(modelBeforeQwenOnly) ? modelBeforeQwenOnly
+                : imageModels.FirstOrDefault(m => !(separate.TryGetValue(m, out var s) && s.Family == "qwen_image"));
+            if (back != null && Qwen) ModelBox.SelectedItem = back;
+            else fillingQwenOnly = true;
+        }
+        ShowReferences();
+        fillingQwenOnly = false;
+    }
+
     bool fillingRefStyle;
 
     // with a model other than Qwen-Image: how much that model redraws Qwen's picture
@@ -141,6 +175,7 @@ public partial class MainWindow
         ReferenceList.Visibility = SaveCharacterBtn.Visibility = references.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         AddReferenceRow.Visibility = references.Count < MaxReferences ? Visibility.Visible : Visibility.Collapsed;
         ShowRefStyle();
+        ShowQwenOnly();
     }
 
     // ---------------- saved characters: reference pictures (and what they look like) kept under a name, to use again ----------------

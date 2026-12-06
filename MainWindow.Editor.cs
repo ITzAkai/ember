@@ -101,6 +101,7 @@ public partial class MainWindow
     void ShowEditExtras()
     {
         ReferenceSection.Visibility = VideoMode.IsChecked == true || EditMode.IsChecked == true && !FiboEditing ? Visibility.Collapsed : Visibility.Visible;
+        ShowQwenOnly();
         ShowPosePicture();
     }
 

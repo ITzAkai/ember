@@ -158,7 +158,9 @@ public partial class MainWindow
                     setupNote = $"{Path.GetFileNameWithoutExtension(u)} needs the {label} text encoder and VAE{(family == "minimax_h3" ? "s (video and audio)" : "")}: get them on the Models page.";
                     continue;
                 }
-                var name = u.Contains("qwen_image_2.1", StringComparison.OrdinalIgnoreCase) ? QwenName : u;   // the original keeps the name saved settings know
+                // the original keeps the name saved settings know; the Turbo file is listed apart (it needs 8 steps, which its name selects)
+                var name = u.Contains("qwen_image_2.1", StringComparison.OrdinalIgnoreCase) ? (u.Contains("turbo", StringComparison.OrdinalIgnoreCase) ? QwenName + " Turbo" : QwenName) : u;
+                if (separate.ContainsKey(name)) name = u;                  // a second file of the same kind keeps its file name
                 separate[name] = (u, family);
                 (IsVideoFamily(family) ? videos : models).Add(name);
             }
@@ -603,6 +605,7 @@ public partial class MainWindow
                 : Flux ? "Good at readable text. Slower; the negative prompt isn't used." : "";
             ModelNote.Visibility = ModelNote.Text == "" ? Visibility.Collapsed : Visibility.Visible;
         }
+        ShowQwenOnly();
         ShowBoosters();
         ShowParts();
         if (loadingOptions || ModelBox.SelectedItem == null) { profileModel = ModelBox.SelectedItem as string ?? profileModel; return; }   // on startup keep the saved guidance and sampler
