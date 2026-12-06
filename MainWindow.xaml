@@ -581,6 +581,9 @@
               <CheckBox x:Name="RealismSwitch" Style="{StaticResource Switch}" Foreground="{DynamicResource Ink}" FontSize="13" Content="Max realism"
                         VerticalAlignment="Center" Margin="0" Checked="Realism_Changed" Unchecked="Realism_Changed" ToolTipOpening="Realism_ToolTipOpening"
                         ToolTip="Adds photo-look words (skin texture, natural light, film grain) when the picture is made, without changing the prompt box. Words already in your prompt aren't added twice. Gentler on anime models, where a hard push to photo melts bodies."/>
+              <CheckBox x:Name="RealLifeSwitch" Style="{StaticResource Switch}" Foreground="{DynamicResource Ink}" FontSize="13" Content="Real life visuals"
+                        VerticalAlignment="Center" Margin="24,0,0,0" Checked="RealLife_Changed" Unchecked="RealLife_Changed"
+                        ToolTip="Adds raw phone-photo words last when the picture is made, without changing the prompt box: real skin texture, sensor grain, imperfect white balance, no filters, no flash, natural body and skin colour. Works with or without Max realism."/>
               </WrapPanel>
               <Popup x:Name="SizePopup" PlacementTarget="{Binding ElementName=SizeChip}" Placement="Bottom" VerticalOffset="6" StaysOpen="False"
                      AllowsTransparency="True" PopupAnimation="Fade">

@@ -39,6 +39,7 @@ public class Settings
     public string Scheduler { get; set; } = "karras";
     public long Seed { get; set; }
     public bool RandomSeed { get; set; } = true;
+    public bool RealLifeVisuals { get; set; }                    // the real-life phone-photo words added last (MainWindow.Realism.cs)
     public bool MaxRealism { get; set; }                         // photo-look words added when a picture is made (MainWindow.Realism.cs)
     public bool PrecisePrompts { get; set; } = true;             // the prompt tidied on its way to the model (MainWindow.Precision.cs)
     public bool AdvancedMode { get; set; }                       // false: the simple panel (MainWindow.Simple.cs)

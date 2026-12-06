@@ -230,6 +230,7 @@ public partial class MainWindow : Window
         SeedBox.Text = settings.Seed.ToString();
         RandomSeed.IsChecked = settings.RandomSeed;
         RealismSwitch.IsChecked = settings.MaxRealism;
+        RealLifeSwitch.IsChecked = settings.RealLifeVisuals;
         PreciseSwitch.IsChecked = settings.PrecisePrompts;
         AdvancedModeSwitch.IsChecked = settings.AdvancedMode;
         SmartSwitch.IsChecked = settings.SmartPromptsOn;
@@ -291,6 +292,7 @@ public partial class MainWindow : Window
         if (long.TryParse(SeedBox.Text, out var seed)) settings.Seed = seed;
         settings.RandomSeed = RandomSeed.IsChecked == true;
         settings.MaxRealism = RealismOn;
+        settings.RealLifeVisuals = RealLifeOn;
         settings.PrecisePrompts = PreciseOn;
         settings.AdvancedMode = AdvancedOn;
         settings.SmartPromptsOn = SmartOn;
@@ -628,7 +630,9 @@ public partial class MainWindow : Window
         if (m?.Prompt == null) return;
         var saved = m.Negative;                                  // Anima's own quality negative is added again when it's made
         if (saved != null && (saved == AnimaNegative || saved.EndsWith(", " + AnimaNegative))) saved = saved[..Math.Max(0, saved.Length - AnimaNegative.Length - 2)];
-        var (prompt, negative, style, realism) = UnwrapAll(m.Prompt, saved);
+        var (plain, realLife) = StripRealLife(m.Prompt);
+        if (realLife) RealLifeSwitch.IsChecked = true;
+        var (prompt, negative, style, realism) = UnwrapAll(plain, saved);
         if (realism) RealismSwitch.IsChecked = true;
         PromptBox.Text = StripPrecise(prompt);
         if (negative != null) NegativeBox.Text = negative;

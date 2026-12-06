@@ -60,7 +60,30 @@ public partial class MainWindow
     bool RealismOn => RealismSwitch?.IsChecked == true;
     bool TagModel => !VideoOn && (Sdxl || Anima);
 
-    string WithRealism(string prompt) => !RealismOn ? prompt
+    // Real life visuals: the owner's own wording, added last (after Max realism's words when both are on)
+    const string RealLifeText = "not ai, strong real skin texture relief, high-ISO digital CMOS sensor grain, low quality iPhone 5 camera, imperfect white balance, zero filters, raw unedited camera-roll snapshot,light brightness slightly low, real low light in background, real life atmosphere, Raw unedited candid extreme rear-view iPhone shot, no flash, raw photo no light from phone, no bloom, no blur, real noise, grain of real life photo, real life, natural body, natural skin color, natural real life";
+    bool RealLifeOn => RealLifeSwitch?.IsChecked == true;
+
+    static string AddRealLife(string prompt, bool tags)
+    {
+        prompt = prompt.TrimEnd();
+        if (prompt.EndsWith(RealLifeText)) return prompt;
+        if (prompt == "") return RealLifeText;
+        return prompt + (tags ? (prompt.EndsWith(',') ? " " : ", ") : prompt[^1] is '.' or '!' or '?' or ':' ? " " : ". ") + RealLifeText;
+    }
+
+    // a saved picture's prompt -> without the Real life visuals tail, and whether it had it
+    static (string Prompt, bool On) StripRealLife(string prompt)
+    {
+        if (prompt == null || !prompt.EndsWith(RealLifeText)) return (prompt, false);
+        return (prompt[..^RealLifeText.Length].TrimEnd().TrimEnd(',').TrimEnd(), true);
+    }
+
+    void RealLife_Changed(object sender, RoutedEventArgs e) { if (settings != null) settings.RealLifeVisuals = RealLifeOn; }
+
+    string WithRealism(string prompt) => RealLifeOn ? AddRealLife(WithRealismOnly(prompt), TagModel) : WithRealismOnly(prompt);
+
+    string WithRealismOnly(string prompt) => !RealismOn ? prompt
         : TagModel ? AddRealismTags(prompt, AnimeModel ? AnimeRealismTags : RealismTags)
         : AnimeModel ? AddRealismSentence(prompt, AnimeRealismSentence) : AddRealismSentence(prompt, RealismSentence, RealismOpener);
 
@@ -196,6 +219,8 @@ public partial class MainWindow
             && StripRealism(sentence, string.Join(", ", RealismSentenceNegative)) is ("Two people dancing in the rain.", "", true)
             && StripRealism(dotted, null) is ("A fox.", null, true)
             && StripRealism("a fox, film grain", "blurry, anime") is ("a fox, film grain", "blurry, anime", false)
+            && StripRealLife(AddRealLife("a fox", true)) is ("a fox", true) && StripRealLife(AddRealLife("A fox.", false)) is ("A fox.", true)
+            && AddRealLife(AddRealLife("a fox", true), true) == AddRealLife("a fox", true) && StripRealLife("a fox") is ("a fox", false)
             && UnwrapAll(AddRealismTags(photo.Apply("a fox"), RealismTags), AddMissing(photoNeg, RealismTagsNegative, photoNeg)) is ("a fox", "blurry", var s1, true) && s1 == photo
             && UnwrapAll(AddRealismSentence(cine.Apply("a fox"), RealismSentence, RealismOpener), AddMissing(cineNeg, RealismSentenceNegative, cineNeg)) is ("a fox", "blurry", var s2, true) && s2 == cine
             && UnwrapAll(photo.Apply("a fox"), photoNeg) is ("a fox", "blurry", var s3, false) && s3 == photo

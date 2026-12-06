@@ -50,6 +50,9 @@ public partial class MainWindow
         "When the user asks for any change to the picture (a position or pose, hair colour, clothes, body, the setting, the light, adding or removing something), " +
         "write the whole new prompt with exactly that change and everything else kept word for word, in the same kind of words as now " +
         "(comma-separated tags stay tags, sentences stay sentences, words starting with @ and <lora:...> tags stay as they are), and say in one short sentence what you changed. " +
+        "When they ask to improve, redo, rewrite, polish, fix, clean up or make the prompt better or clearer (even if it was improved before), " +
+        "always write the whole prompt again in the prompt field: clearer wording, every person kept apart, every detail, @name and <lora:...> tag kept, nothing of your own added about how anyone looks. " +
+        "Never leave the prompt field empty when they asked for such a change. " +
         "When they ask to change what must not appear, write the whole new negative prompt the same way. " +
         "When they only talk or ask something, answer briefly and leave prompt and negative empty. " +
         "Reply as JSON with three fields: reply (what you say to the user), prompt (the whole new prompt, or empty), negative (the whole new negative prompt, or empty).";
@@ -302,6 +305,21 @@ public partial class MainWindow
         await AskChat(chat);
     }
 
+    static readonly Regex ChangeWords = new(@"(improve|improved|improving|redo|rewrite|re-write|polish|fix|clean|better|clearer|change|switch|swap|make|add|remove|replace|turn|put|give|set)", RegexOptions.IgnoreCase);
+    static bool WantsPromptChange(string ask) => ask != null && ChangeWords.IsMatch(ask) && !ask.TrimEnd().EndsWith("?");
+
+    // does the chat answer (JSON) hold a prompt or negative that differs from what's in the boxes?
+    static bool GaveNewPrompt(string content, string promptNow, string negativeNow)
+    {
+        try
+        {
+            if (JsonNode.Parse(content ?? "") is not JsonObject o) return false;
+            string p = o["prompt"]?.ToString()?.Trim() ?? "", n = o["negative"]?.ToString()?.Trim() ?? "";
+            return (p != "" && PromptKey(p) != PromptKey(promptNow)) || (n != "" && n != negativeNow);
+        }
+        catch { return false; }
+    }
+
     async Task AskChat(AiChat chat)
     {
         string promptNow = PromptBox.Text.Trim(), negativeNow = NegativeBox.Text.Trim();
@@ -342,9 +360,22 @@ public partial class MainWindow
             };
             try
             {
-                using var r = await ollama.PostAsync($"{OllamaApi}/api/chat", new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"), both.Token);
-                r.EnsureSuccessStatusCode();
-                return JsonNode.Parse(await r.Content.ReadAsStringAsync(both.Token))?["message"]?["content"]?.ToString() ?? "";
+                async Task<string> Post()
+                {
+                    using var r = await ollama.PostAsync($"{OllamaApi}/api/chat", new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"), both.Token);
+                    r.EnsureSuccessStatusCode();
+                    return JsonNode.Parse(await r.Content.ReadAsStringAsync(both.Token))?["message"]?["content"]?.ToString() ?? "";
+                }
+                var first = await Post();
+                // asked to improve or change but no new prompt came back: say so once more, plainly, before giving up
+                if (WantsPromptChange(chat.Lines.LastOrDefault(l => l.Who == "you")?.Text) && !GaveNewPrompt(first, promptNow, negativeNow))
+                {
+                    messages.Add(new JsonObject { ["role"] = "assistant", ["content"] = first });
+                    messages.Add(new JsonObject { ["role"] = "user", ["content"] = "You left the prompt field empty or unchanged. Do it now: put the whole new prompt in the prompt field, with the change I asked for." });
+                    var second = await Post();
+                    if (GaveNewPrompt(second, promptNow, negativeNow)) return second;
+                }
+                return first;
             }
             catch (Exception ex) { failed = talk.IsCancellationRequested ? "stopped" : ex is TaskCanceledException ? "took too long" : "didn't answer"; return null; }
         });
@@ -364,6 +395,8 @@ public partial class MainWindow
         var line = new AiLine { Who = "ai", Text = reply == "" ? "(no answer)" : reply };
         if (prompt != "" && PromptKey(prompt) != PromptKey(promptNow)) line.Prompt = prompt;
         if (negative != "" && negative != negativeNow) line.Negative = negative;
+        if (line.Prompt == null && line.Negative == null && WantsPromptChange(chat.Lines.LastOrDefault(l => l.Who == "you")?.Text) && (prompt != "" || negative != ""))
+            line.Text += " (Nothing changed: the prompt it wrote is the same as the one in the box.)";
         chat.Lines.Add(line);
         chat.Updated = DateTime.Now;
         // straight into the prompt box, unless it was changed while the AI thought (then "Use this prompt" does it)
