@@ -195,6 +195,8 @@ public partial class MainWindow
 
     bool loadingOptions;
     bool Flux => Named("flux");
+    // Noct Q has a photo version and an anime one; only the anime one is told to start with "An anime illustration of"
+    bool NoctAnime => ModelBox.SelectedItem is string m && Regex.IsMatch(m, "noctqa|noct.*anime", RegexOptions.IgnoreCase);
     bool Named(string part) => ModelBox.SelectedItem is string m && m.Contains(part, StringComparison.OrdinalIgnoreCase);
     // models in separate files (diffusion model + text encoder + VAE): Qwen-Image 2.1, Krea 2 and their fine-tunes
     const string QwenName = "Qwen-Image 2.1";
@@ -205,7 +207,7 @@ public partial class MainWindow
     bool Krea => Family == "krea2";
     bool Anima => Family == "anima";
     bool Moss => Family == "moss_image";
-    bool AnimeModel => Anima || Named("noct") || ModelRec.Label.Contains("Illustrious") || ModelRec.Label == "NoobAI";
+    bool AnimeModel => Anima || NoctAnime || ModelRec.Label.Contains("Illustrious") || ModelRec.Label == "NoobAI";
     // Anima's own quality negative, from ComfyUI's template (its training used these score tags)
     const string AnimaNegative = "worst quality, low quality, score_1, score_2, score_3, blurry, jpeg artifacts, sepia";
     bool Sdxl => Family == null && !Flux;
@@ -594,7 +596,7 @@ public partial class MainWindow
         if (ModelNote != null)
         {
             ModelNote.Text = Qwen ? "Qwen Research Licence: personal and research use only, not commercial. In Edit photo, describe the change (\"make it sunset\")."
-                    + (Named("noctq") ? " Start prompts with \"An anime illustration of…\"." : "")
+                    + (NoctAnime ? " Start prompts with \"An anime illustration of…\"." : "")
                 : Krea ? "Krea 2: realistic photos and art; the negative prompt isn't used. Check the model's licence before commercial use."
                 : Anima ? "Anima: anime and illustration. Tags (1girl, masterpiece) or plain sentences both work; a quality negative prompt is added for you."
                 : Moss ? "MOSS-Image: photos and art from long, detailed prompts, with clear lettering (put words to show in quotes). Apache 2.0 licence."

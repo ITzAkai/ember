@@ -1,0 +1,102 @@
+{
+  "Format": 1,
+  "Id": "ray-moss-reallife",
+  "Name": "Ray Moss · Real life",
+  "Author": "Novulon",
+  "Description": "Ray Moss Artshoot v1.2 (50 step, int8) with the RealSkin, Lenovo UltraReal and Realism Enhancer LoRAs for real phone-photo skin and light. The author's settings: heunpp2 / linear_quadratic, 30 steps, CFG 3.5 with a negative prompt, 832x1248 (about 1 megapixel, where MOSS keeps hands and limbs best). Start prompts with r3alsk1n. Runs on 6 GB VRAM, slowly: heunpp2 takes two passes a step.",
+  "Adult": true,
+  "Recommended": false,
+  "Tab": {
+    "Name": "Ray Moss Real life",
+    "Model": "Ray Moss Artshoot v1Re2 int8convrot.safetensors",
+    "Quality": "30",
+    "Steps": 30,
+    "Cfg": 3.5,
+    "Sampler": "heunpp2",
+    "Scheduler": "linear_quadratic",
+    "Size": "832x1248",
+    "Count": 1,
+    "Strength": 0.6,
+    "Negative": "deformed, bad anatomy, extra limbs, missing limbs, extra arms, extra legs, extra fingers, missing fingers, fused fingers, deformed hands, malformed feet, disfigured, blurry, watermark, text, plastic skin, airbrushed, cartoon, 3d render",
+    "Style": "none",
+    "Loras": [
+      {
+        "Name": "moss_realskin_seedra.safetensors",
+        "Strength": 0.7
+      },
+      {
+        "Name": "lenovo_moss.safetensors",
+        "Strength": 0.5
+      },
+      {
+        "Name": "Moss-RealismEnhancer-V1.safetensors",
+        "Strength": 0.6
+      }
+    ],
+    "TextEncoder": "qwen3.5_9b_w4a8_gptq.safetensors",
+    "Vae": "flux2-vae.safetensors",
+    "Saved": true
+  },
+  "Files": [
+    {
+      "Name": "Ray Moss Artshoot v1.2 (50 step, INT8)",
+      "Folder": "diffusion_models",
+      "File": "Ray Moss Artshoot v1Re2 int8convrot.safetensors",
+      "Url": "https://civitai.com/api/download/models/3495038?fileId=3405819",
+      "Size": 5413739022,
+      "Sha256": "585e70ba0fd9253f58a564264645b5a0f8d2d1ce539b8e27e2f07f699b61cc75",
+      "License": "MOSS Image · Civitai"
+    },
+    {
+      "Name": "Qwen 3.5 9B text encoder (4-bit)",
+      "Folder": "text_encoders",
+      "File": "qwen3.5_9b_w4a8_gptq.safetensors",
+      "Url": "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/text_encoders/qwen3.5_9b_w4a8_gptq.safetensors",
+      "Size": 7343591088,
+      "Sha256": "4cc6a1543ad2061806da46f35f90cadb4801dcba246c44782cf42ec0feb6407c",
+      "License": "Apache 2.0"
+    },
+    {
+      "Name": "FLUX.2 VAE",
+      "Folder": "vae",
+      "File": "flux2-vae.safetensors",
+      "Url": "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/vae/flux2-vae.safetensors",
+      "Size": 336211292,
+      "Sha256": "868fe7b343cc8f3a19dbcfcafbc3d5f888802be3f89bd81b65b3621a066ce8f3",
+      "License": "Apache 2.0"
+    },
+    {
+      "Name": "RealSkin · MOSS (trigger r3alsk1n)",
+      "Folder": "loras",
+      "File": "moss_realskin_seedra.safetensors",
+      "Url": "https://huggingface.co/cfgscale/MOSS-Image-LoRA-RealSkin/resolve/main/seedra_skin_moss.safetensors",
+      "Size": 155380264,
+      "Sha256": "a5a64a2b1c4e97b91a9995c869654f3246eebfee67d3783861f76105a3e71a35",
+      "License": "Apache 2.0"
+    },
+    {
+      "Name": "Lenovo UltraReal · MOSS",
+      "Folder": "loras",
+      "File": "lenovo_moss.safetensors",
+      "Url": "https://civitai.com/api/download/models/3410543?fileId=3302604",
+      "Size": 64527960,
+      "Sha256": "f28ab12e33e60146c8740a86730385cf5ba488e9f6eda50b14383d6ddbf300fb",
+      "License": "MOSS Image · Civitai"
+    },
+    {
+      "Name": "Realism Enhancer · MOSS",
+      "Folder": "loras",
+      "File": "Moss-RealismEnhancer-V1.safetensors",
+      "Url": "https://civitai.com/api/download/models/3433342?fileId=3329740",
+      "Size": 72608464,
+      "Sha256": "4a187913365a862503a4297d26248d95b440636b68e60239e68ffc952b737e70",
+      "License": "MOSS Image · Civitai"
+    }
+  ],
+  "Prompts": [
+    "r3alsk1n, medium shot of a woman in her twenties sitting on a bed by a window, white tank top, freckles, messy hair, cold morning window light, rumpled sheets, amateur phone photo.",
+    "r3alsk1n, candid full body photo of a woman in her twenties walking on a city street on a sunny day, light blue tank top and jeans, hard sunlight, amateur phone photo.",
+    "r3alsk1n, candid night-time smartphone photo of a woman in her twenties in a dark apartment hallway, black oversized t-shirt, slightly low brightness, real grain, amateur phone photo."
+  ],
+  "Showcase": []
+}

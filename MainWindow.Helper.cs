@@ -82,7 +82,7 @@ public partial class MainWindow
             return "The image model is Anima, an anime model that reads Danbooru tags or plain sentences. Start with \"masterpiece, best quality,\" then describe the " +
                    "scene in short sentences, using tags for counts of people (1girl, 2boys). " + Words("Write 40 to 70 words. ");
         if (Krea || Qwen)
-            return (Named("noct") ? "Start with \"An anime illustration of\". " : "") +
+            return (NoctAnime ? "Start with \"An anime illustration of\". " : "") +
                    "The image model reads plain sentences. Put the main action and every subject first, then where they are relative to each other and the " +
                    "camera angle, then the setting, and the lighting and style last. Write one paragraph. " + Words("Write 40 to 80 words. ");
         return "Write one vivid paragraph: the subject, setting, lighting, colours, composition and mood, plus camera and lens details if it should look like " +

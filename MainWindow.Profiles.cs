@@ -264,24 +264,26 @@ public partial class MainWindow
         // the model list shows pictures or videos: a video model's tab switches to Video first, and a picture model's back
         if (videoModels.Contains(tab.Model) && !VideoOn) VideoMode.IsChecked = true;
         else if (imageModels.Contains(tab.Model) && VideoOn) CreateMode.IsChecked = true;
-        if (!(VideoOn ? videoModels : imageModels).Contains(tab.Model)) { Note($"{tab.Model} isn't installed, so this tab can't open.", true); return; }
+        // a tab whose model isn't installed still opens: its settings, LoRAs and prompt go on, and the model on screen stays as it is
+        bool installed = (VideoOn ? videoModels : imageModels).Contains(tab.Model);
         LeavingModel();
         applyingProfile = true;
         try
         {
-            PickModel(tab.Model);
+            if (installed) PickModel(tab.Model);
             Apply(tab);
             ApplyTab(tab);
-            ProfileOf(tab.Model).Boosters = Clone(tab.Boosters) ?? new Boosters();
+            if (installed) ProfileOf(tab.Model).Boosters = Clone(tab.Boosters) ?? new Boosters();
             ShowBoosters();
             RefreshGuard();
         }
         finally { applyingProfile = false; }
-        profileModel = tab.Model;
+        if (installed) profileModel = tab.Model;
         settings.ActiveTab = tab.Name;
         settings.Save();
         ShowTabs();
         ResetTabBaseline();
+        if (!installed) Note($"{tab.Model} isn't installed, so this tab opened with its settings but your current model. Get {Path.GetFileNameWithoutExtension(tab.Model)} on the Models page, then open the tab again.", true);
     }
 
     string Unique(string name, ModelProfile self)

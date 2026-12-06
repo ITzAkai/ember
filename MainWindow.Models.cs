@@ -124,7 +124,8 @@ public partial class MainWindow
     static readonly (string Part, string Name, string About)[] KnownModels =
     {
         ("qwen_image_2.1", "Qwen-Image 2.1", "Lettering, logos, and edits by instruction."),
-        ("noctq", "Noct Q Anime", "Anime illustration, uncensored. Start prompts with \"An anime illustration of…\"."),
+        ("noctqa", "Noct Q Anime", "Anime illustration, uncensored. Start prompts with \"An anime illustration of…\"."),
+        ("noctq_", "Noct Q", "Realistic photos, uncensored (a Qwen-Image 2.1 fine-tune). Works best at CFG 3 with a negative prompt."),
         ("fineporn", "FinePorn v5", "Realistic photos and art, uncensored (a Krea 2 fine-tune)."),
         ("wan_1.3b_", "NSFW Wan 1.3B", "Short clips, uncensored (a Wan 2.1 fine-tune)."),
         ("fun_inp", "Wan 2.1 picture-to-video", "Starts a clip from your picture. Works with Wan 1.3B LoRAs."),

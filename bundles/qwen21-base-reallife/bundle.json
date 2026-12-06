@@ -1,0 +1,89 @@
+{
+  "Format": 1,
+  "Id": "qwen21-base-reallife",
+  "Name": "Qwen-Image 2.1 · Real life",
+  "Author": "Novulon",
+  "Description": "The plain Qwen-Image 2.1 with the casual phone photo LoRA (0.7) and the Omni anatomy LoRA (0.6). Euler / simple, 25 steps, CFG 8.5 (the value that gave the best pictures in testing; the docs' own default is 1), 832x1248. Works with reference pictures (Qwen-Image only switch).",
+  "Adult": true,
+  "Recommended": false,
+  "Tab": {
+    "Name": "Qwen-Image 2.1 · Real life",
+    "Model": "Qwen-Image 2.1",
+    "Quality": "30",
+    "Steps": 25,
+    "Cfg": 8.5,
+    "Sampler": "euler",
+    "Scheduler": "simple",
+    "Size": "832x1248",
+    "Count": 1,
+    "Strength": 0.6,
+    "Negative": "deformed, bad anatomy, extra limbs, missing limbs, extra arms, extra legs, extra fingers, missing fingers, fused fingers, deformed hands, malformed feet, blurry, watermark, text, plastic skin, airbrushed, cartoon, 3d render",
+    "Style": "none",
+    "Loras": [
+      {
+        "Name": "qwen21_casual_phone_photo.safetensors",
+        "Strength": 0.7
+      },
+      {
+        "Name": "qwen21_omni_uncensored_v01.safetensors",
+        "Strength": 0.6
+      }
+    ],
+    "TextEncoder": "qwen3vl_8b_w4a8.safetensors",
+    "Vae": "qwen_image_2.1_vae_bf16.safetensors",
+    "Saved": true
+  },
+  "Files": [
+    {
+      "Name": "Qwen-Image 2.1 (INT8)",
+      "Folder": "diffusion_models",
+      "File": "qwen_image_2.1_int8_convrot.safetensors",
+      "Url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/diffusion_models/qwen_image_2.1_int8_convrot.safetensors",
+      "Size": 7256783064,
+      "Sha256": "cb74113cb03faecd79611b01fd7fd642f0aa60d6f0b95086abee214d75eaa57d",
+      "License": "Apache 2.0"
+    },
+    {
+      "Name": "Qwen3-VL 8B text encoder (4-bit)",
+      "Folder": "text_encoders",
+      "File": "qwen3vl_8b_w4a8.safetensors",
+      "Url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/text_encoders/qwen3vl_8b_w4a8.safetensors",
+      "Size": 6312105364,
+      "Sha256": "7754425e55e7bea2bfde4dde59a4cc236cb44e5ee9c215ea66ef8d47012824eb",
+      "License": "Apache 2.0"
+    },
+    {
+      "Name": "Qwen-Image 2.1 VAE",
+      "Folder": "vae",
+      "File": "qwen_image_2.1_vae_bf16.safetensors",
+      "Url": "https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/vae/qwen_image_2.1_vae_bf16.safetensors",
+      "Size": 675509688,
+      "Sha256": "bb21f7473051e1ac368515dd3f2e15cd44d7a11748ee8823e1ddca3e4876b7c9",
+      "License": "Apache 2.0"
+    },
+    {
+      "Name": "Casual phone photo · Qwen-Image 2.1",
+      "Folder": "loras",
+      "File": "qwen21_casual_phone_photo.safetensors",
+      "Url": "https://huggingface.co/19nbrown/qwen-image-2.1-casual-phone-photo-style-lora/resolve/main/lbxstyle-qwen-image-2.1-step-1890.safetensors",
+      "Size": 167830056,
+      "Sha256": "c23c23e3346ab93e0af121888b34f2176347f18dac26ade87eacf21fc11bd9dc",
+      "License": "Qwen Research · Hugging Face"
+    },
+    {
+      "Name": "Omni uncensored LoRA · Qwen-Image 2.1",
+      "Folder": "loras",
+      "File": "qwen21_omni_uncensored_v01.safetensors",
+      "Url": "https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-LoRA-v0.1/resolve/main/chatrlabs-omni-lora-v0.1-bf16.safetensors",
+      "Size": 671151136,
+      "Sha256": "5991a9845bc5251240febf944f653505a00966515b77073f2c639c4dfcba672a",
+      "License": "Qwen Research · Hugging Face"
+    }
+  ],
+  "Prompts": [
+    "A candid phone photo of a woman in her twenties sitting on a bed by a window in a white tank top, messy hair, cold morning light, rumpled sheets, natural skin, slightly low brightness, real grain.",
+    "A candid full-body phone photo of a woman in her thirties walking on a city street on a sunny day, light blue tank top and jeans, hard sunlight, imperfect white balance.",
+    "A night-time phone snapshot of two adults laughing in a dark kitchen, one holding a mug, warm lamp light, real noise, no flash."
+  ],
+  "Showcase": []
+}
