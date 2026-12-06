@@ -17,6 +17,8 @@ static class ErrorReport
     {
         app.DispatcherUnhandledException += (_, e) =>
         {
+            // WPF can't load its accessibility bridge for a tooltip or popup (a screen reader or another tool hooked the window): the tip just isn't shown, nothing is wrong
+            if (IsPopupAccessibilityGlitch(e.Exception)) { e.Handled = true; return; }
             var file = Write("An unexpected error (Ember kept running)", e.Exception, null);
             e.Handled = true;
             Offer($"Ember ran into an unexpected problem and carried on. If something now looks wrong, restart Ember.\n\nA report was saved:\n{file}\n\nOpen its folder?", file);
@@ -24,6 +26,9 @@ static class ErrorReport
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Write("An unexpected error that closed Ember", e.ExceptionObject as Exception, null);
         TaskScheduler.UnobservedTaskException += (_, e) => { Write("An unexpected error in background work (Ember kept running)", e.Exception, null); e.SetObserved(); };
     }
+
+    public static bool IsPopupAccessibilityGlitch(Exception error) =>
+        error is FileNotFoundException && error.StackTrace?.Contains("ForceMsaaToUiaBridge", StringComparison.Ordinal) == true;
 
     // what happened, this PC, and the end of ComfyUI's log; returns the file, or null if it couldn't be written
     public static string Write(string what, Exception error, string comfyLog)
