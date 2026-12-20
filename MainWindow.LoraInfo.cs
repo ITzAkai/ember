@@ -257,11 +257,53 @@ public partial class MainWindow
         ModelBox.SelectedItem = m;
     }
 
-    // by name, and by what it does: its title, description, trigger words and base model
-    string LoraSearchText(string lora) => loraInfo.GetValueOrDefault(lora) is { } i
-        ? string.Join(" ", new[] { i.Name, i.Description, i.BaseModel }.Concat(i.Trigger ?? [])) : null;
+    // by name, and by what it does: its title, description, trigger words, category and base model
+    string loraCatFilter = "All";
 
-    void LoraSearch_TextChanged(object sender, TextChangedEventArgs e) { foreach (var r in loraRows) ApplySearch(r.Box, LoraSearch.Text, LoraSearchText); }
+    string LoraCategory(string lora)
+    {
+        if (string.IsNullOrEmpty(lora) || lora == "None") return null;
+        var info = loraInfo.GetValueOrDefault(lora);
+        var nameFile = $"{lora} {info?.Name}".ToLowerInvariant();
+        if (Regex.IsMatch(nameFile, @"4[_ ]?step|8[_ ]?step|turbo|lightning|dmd|distill|speed|detailer|enhancer|slider|filter|tweaker|uncensored|control|inpaint|age_silder|rank2|context_detaile|sh4rp")) return "Tool";
+        if (Regex.IsMatch(nameFile, @"\bpose\b|spread leg|leg up|happy baby|multiple views|dog like|obedience|pov|size difference|from behind|from above|showing her butt|paw pose|blacked pose|angle|framing")) return "Pose";
+        if (Regex.IsMatch(nameFile, @"\blink\b|zelda|re-?zero|zenless|dragonball|dbz|blue[- ]archive|inga\b|botw|frieren|kakegurui|uma\b|naruto|sasuke|pokemon") && !Regex.IsMatch(nameFile, @"style") || Regex.IsMatch(nameFile, @"\blink\b|inga\b")) return "Char";
+        if (Regex.IsMatch(nameFile, @"\bstyle\b|artstyle|artist|doujin|manga|comic|screencap|screenscap|flat_anime|hitoon|realistic|snapshot|iphone|candid|amateur|3d|gothic|niji|inkriot|afterlight|darklines|d4rkl1nes|yoneyama|rolua|yottea|betm|horieros|alterkyon|nagano|roberts|incase|incoth|pantsushi|leihuojian|raika ken|sk styles|sr3al|gemini_mix|orangeo|saltandsin|satou|shadyfox|rizdraws|iwao|krekkov|bartolomeo|afrobull|chokopaii|betanonbeet|chainsty|bonimix|darkcookie|gladas|sonsp|stevechopz|themilkman|shrimp_cake|asura|shadreal|xipa|bubu2kufo")) return "Style";
+        if (info?.Description is { Length: > 0 } d && Regex.IsMatch(d.ToLowerInvariant(), @"style of|art style|artist style|rendering style|illustration style")) return "Style";
+        return "Concept";
+    }
+
+    void ApplyLoraFilter(ComboBox box)
+    {
+        if (box == null) return;
+        var q = LoraSearch?.Text?.Trim() ?? "";
+        var cat = loraCatFilter;
+        if (q.Length == 0 && cat == "All") { box.Items.Filter = null; return; }
+        box.Items.Filter = o =>
+        {
+            if (o is not string s) return false;
+            if (s == box.SelectedItem as string || s == "None") return true;
+            if (cat != "All" && LoraCategory(s) != cat) return false;
+            if (q.Length > 0)
+            {
+                var extra = LoraSearchText(s);
+                return s.Contains(q, StringComparison.OrdinalIgnoreCase) || extra?.Contains(q, StringComparison.OrdinalIgnoreCase) == true;
+            }
+            return true;
+        };
+    }
+
+    void LoraFilter_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Primitives.ToggleButton tb || tb.Tag is not string cat) return;
+        loraCatFilter = cat;
+        foreach (var r in loraRows) ApplyLoraFilter(r.Box);
+    }
+
+    string LoraSearchText(string lora) => loraInfo.GetValueOrDefault(lora) is { } i
+        ? string.Join(" ", new[] { i.Name, i.Description, i.BaseModel, LoraCategory(lora) }.Concat(i.Trigger ?? [])) : LoraCategory(lora);
+
+    void LoraSearch_TextChanged(object sender, TextChangedEventArgs e) { foreach (var r in loraRows) ApplyLoraFilter(r.Box); }
 
     // a LoRA's list shows a second line under each name: what it's made for and what it does (only in the open list, not the closed box)
     static DataTemplate loraItemTemplate, modelItemTemplate;
@@ -299,7 +341,7 @@ public partial class MainWindow
     // SDXL LoRAs are trained for one line of models: Pony, Illustrious (NoobAI is built on it) or plain SDXL. Within the line they fit;
     // across it they often look off. Unknown either way: no warning.
     static string Lineage(string text) => text?.ToLowerInvariant() is not string t ? null
-        : t.Contains("pony") ? "Pony" : Regex.IsMatch(t, "illustrious|noob|(?<![a-z])wai") ? "Illustrious" : Regex.IsMatch(t, "sdxl|sd ?xl|stable-diffusion-xl") ? "SDXL" : null;
+        : t.Contains("pony") ? "Pony" : Regex.IsMatch(t, "illustrious|noob|janku|rouwei|chenkin|(?<![a-z])wai") ? "Illustrious" : Regex.IsMatch(t, "sdxl|sd ?xl|stable-diffusion-xl") ? "SDXL" : null;
     string ModelLineage => Sdxl && ModelBox.SelectedItem is string m ? Lineage($"{ModelRec.Label} {m}") ?? "SDXL" : null;
 
     // null when the LoRA fits the picked model (or nobody can tell); otherwise a short warning
@@ -315,9 +357,10 @@ public partial class MainWindow
     {
         var info = loraInfo.GetValueOrDefault(lora);
         var made = info?.BaseModel is { Length: > 0 } b ? b : null;
+        var cat = LoraCategory(lora);
         var fit = LoraFit(lora) != null ? "⚠ " : "";
         var about = info?.Description is { Length: > 0 } d ? (d.Length > 90 ? d[..90].TrimEnd() + "…" : d) : null;
-        return string.Join(" · ", new[] { made == null ? null : fit + made, about }.Where(x => x != null));
+        return string.Join(" · ", new[] { cat == null ? null : $"[{cat}]", made == null ? null : fit + made, about }.Where(x => x != null));
     }
 
     void ShowLoraInfo(LoraRow r)

@@ -173,12 +173,15 @@ public partial class MainWindow
             Fill(SchedulerBox, ComboOptions(ks["KSampler"]["input"]["required"]["scheduler"]), settings.Scheduler, "karras");
             if (ModelBox.Items.Count == 0) Note("No model yet. Open Models and download one: Krea 2 Turbo is a good start.", true);
             var up = JsonNode.Parse(await http.GetStringAsync("/object_info/UpscaleModelLoader"))?["UpscaleModelLoader"]?["input"]?["required"]?["model_name"];
-            upscaleModel = ComboOptions(up).FirstOrDefault();
+            var upscalers = ComboOptions(up).ToList();
+            animeUpscaleModel = upscalers.FirstOrDefault(u => u.Contains("anime", StringComparison.OrdinalIgnoreCase));
+            upscaleModel = upscalers.FirstOrDefault(u => !u.Contains("anime", StringComparison.OrdinalIgnoreCase)) ?? upscalers.FirstOrDefault();
             var lo = JsonNode.Parse(await http.GetStringAsync("/object_info/LoraLoader"))?["LoraLoader"]?["input"]?["required"]?["lora_name"];
             // the Krea 2 pose LoRA only works through Pose picture (with its edit patch): not offered as an ordinary LoRA
             loras = ComboOptions(lo).Where(l => !l.Equals(KreaPoseLora, StringComparison.OrdinalIgnoreCase) && !l.Equals(MossPoseLora.File, StringComparison.OrdinalIgnoreCase)).ToList();
             loraFamily = loras.ToDictionary(l => l, l => LoraFamily(Path.Combine(ModelsDir, "loras", l)));
             FillLoras();
+            LoadEmbeddings();
             _ = LoadLoraInfo();                 // what each LoRA does, looked up in the background
             inpaintModel = unets.FirstOrDefault(n => n.Contains("inpaint", StringComparison.OrdinalIgnoreCase));
             baseCheckpoint = ckpts.FirstOrDefault(c => c.Contains("sd_xl_base", StringComparison.OrdinalIgnoreCase))
@@ -207,7 +210,7 @@ public partial class MainWindow
     bool Krea => Family == "krea2";
     bool Anima => Family == "anima";
     bool Moss => Family == "moss_image";
-    bool AnimeModel => Anima || NoctAnime || ModelRec.Label.Contains("Illustrious") || ModelRec.Label == "NoobAI";
+    bool AnimeModel => Anima || NoctAnime || Named("janku") || Named("chenkin") || Named("mossyume") || ModelRec.Label.Contains("Illustrious") || ModelRec.Label == "NoobAI";
     // Anima's own quality negative, from ComfyUI's template (its training used these score tags)
     const string AnimaNegative = "worst quality, low quality, score_1, score_2, score_3, blurry, jpeg artifacts, sepia";
     bool Sdxl => Family == null && !Flux;
@@ -460,7 +463,7 @@ public partial class MainWindow
                 var current = r.Box.SelectedItem as string ?? "None";
                 r.Box.ItemsSource = items;
                 r.Box.SelectedItem = items.Contains(current) ? current : "None";
-                ApplySearch(r.Box, LoraSearch.Text, LoraSearchText);
+                ApplyLoraFilter(r.Box);
             }
         }
         UpdateLoraTitles();
@@ -591,6 +594,7 @@ public partial class MainWindow
         foreach (var r in QualityGroup.Children.OfType<RadioButton>())
             ((TextBlock)((StackPanel)r.Content).Children[1]).Text = $"{StepsFor((string)r.Tag)} steps";
         if (LoraSection != null) { LoraSection.IsEnabled = !Flux; FillLoras(); }
+        if (EmbeddingSection != null) { UpdateEmbeddingCompatibility(); }
         ShowVideoOptions();
         UpdateLoraChip();
         if (ModelNote != null)
@@ -685,7 +689,8 @@ public partial class MainWindow
         foreach (var (loraName, strength) in activeLoras)
         {
             var idStr = $"lora{loraNo++}";          // named apart from the numbered nodes, however many LoRAs there are
-            g[idStr] = Node("LoraLoader", new() { ["model"] = model, ["clip"] = clip, ["lora_name"] = loraName, ["strength_model"] = strength, ["strength_clip"] = strength });
+            var strRounded = Math.Round(strength, 2);
+            g[idStr] = Node("LoraLoader", new() { ["model"] = model, ["clip"] = clip, ["lora_name"] = loraName, ["strength_model"] = strRounded, ["strength_clip"] = strRounded });
             (model, clip) = (Link(idStr, 0), Link(idStr, 1));
         }
 

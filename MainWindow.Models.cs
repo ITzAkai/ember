@@ -24,7 +24,7 @@ record CatalogItem(string Name, string Kind, string Folder, string File, string 
 public partial class MainWindow
 {
     static string ModelsDir => Path.Combine(Root, "ComfyUI", "models");   // a property: static fields in other files may run before Root is set
-    static readonly string[] ModelFolders = { "checkpoints", "diffusion_models", "text_encoders", "vae", "loras", "upscale_models", "onnx" };
+    static readonly string[] ModelFolders = { "checkpoints", "diffusion_models", "text_encoders", "vae", "loras", "embeddings", "upscale_models", "onnx" };
 
     static readonly CatalogItem[] Catalog =
     {
@@ -115,6 +115,7 @@ public partial class MainWindow
         ("Picture models", "Press Use, or pick one in the Model card."),
         ("Video models", "For the Video tab."),
         ("LoRA add-ons", "Small trained styles or subjects. Each fits one model family and only shows up with it."),
+        ("Embeddings", "Textual Inversion embeddings for SDXL / Illustrious / Pony / NoobAI."),
         ("Parts", "Text encoders read your prompt and VAEs turn the result into pixels: a model can't run without its two parts."),
         ("Tools", "Used by Expand, Remove, Upscale, Cut out and Describe."),
         ("Other files", "Ember can't tell what these are for."),
@@ -164,6 +165,7 @@ public partial class MainWindow
             },
             "text_encoders" or "vae" => ("Parts", PartFamily(folder, file), null),
             "loras" => ("LoRA add-ons", LoraFamily(path), null),
+            "embeddings" => ("Embeddings", "sdxl", "Textual Inversion embedding for SDXL / Illustrious / Pony / NoobAI."),
             "upscale_models" => ("Tools", null, "Used by Upscale (2× and 4×)."),
             _ => ("Tools", null, "Used by Cut out (removes the background)."),
         };
@@ -347,7 +349,7 @@ public partial class MainWindow
 
     // a catalog file as a row: its kind's group, and its family from its name
     static ModelEntry Entry(CatalogItem c) => new(
-        c.Kind switch { "Model" => "Picture models", "Video model" => "Video models", "LoRA" => "LoRA add-ons", "Text encoder" or "VAE" => "Parts", _ => "Tools" },
+        c.Kind switch { "Model" => "Picture models", "Video model" => "Video models", "LoRA" => "LoRA add-ons", "Embedding" => "Embeddings", "Text encoder" or "VAE" => "Parts", _ => "Tools" },
         c.Name.StartsWith("Krea 2") ? "krea2" : c.Name.StartsWith("Wan") ? "wan" : c.Folder is "checkpoints" or "loras" || c.Name.StartsWith("SDXL") ? "sdxl" : null,
         c.Name, c.Kind, c.About, $"{Size(c.Size)} · {c.License} · {new Uri(c.Url).Host}", Get: c, Size: c.Size);
 
@@ -391,7 +393,7 @@ public partial class MainWindow
     static string KindOf(string folder, string file = null) => folder switch
     {
         "checkpoints" => "Model", "diffusion_models" => "Diffusion model", "text_encoders" => "Text encoder", "vae" => "VAE",
-        "loras" => "LoRA", "upscale_models" => "Upscaler", "onnx" when file?.Contains("tagger", StringComparison.OrdinalIgnoreCase) == true => "Tagger", _ => "Background",
+        "loras" => "LoRA", "embeddings" => "Embedding", "upscale_models" => "Upscaler", "onnx" when file?.Contains("tagger", StringComparison.OrdinalIgnoreCase) == true => "Tagger", _ => "Background",
     };
 
     void Section(string title, string note = null)
@@ -691,7 +693,7 @@ public partial class MainWindow
         var folder = path.Split('/')[0] switch
         {
             "checkpoints" => "checkpoints", "diffusion_models" or "unet" => "diffusion_models", "text_encoders" or "clip" => "text_encoders",
-            "vae" => "vae", "loras" => "loras", _ => FolderFor(await HeaderKeys(url)),
+            "vae" => "vae", "loras" => "loras", "embeddings" => "embeddings", _ => FolderFor(await HeaderKeys(url)),
         } ?? throw new Exception("Ember can't tell what kind of model that is.");
         return new CatalogItem(Path.GetFileNameWithoutExtension(path), KindOf(folder), folder, Path.GetFileName(path), url,
             pick["size"].GetValue<long>(), pick["lfs"]?["sha256"]?.ToString(), $"{repo} · Hugging Face", "From your link.");
@@ -719,7 +721,7 @@ public partial class MainWindow
         var f = (fileId != null ? files.FirstOrDefault(x => x?["id"]?.ToString() == fileId) : null)
             ?? files.FirstOrDefault(x => x?["primary"]?.GetValue<bool>() == true)
             ?? files.FirstOrDefault(x => x?["name"]?.ToString().EndsWith(".safetensors") == true);
-        if (f?["name"]?.ToString() is not string name || !name.EndsWith(".safetensors")) throw new Exception("its file isn't a .safetensors model.");
+        if (f?["name"]?.ToString() is not string name || !(name.EndsWith(".safetensors") || (modelType == "TextualInversion" && (name.EndsWith(".pt") || name.EndsWith(".bin") || name.EndsWith(".pth"))))) throw new Exception("its file isn't a .safetensors model.");
         // ponytail: trusts the uploader's labels; a mislabelled diffusion-only "Model" lands in checkpoints (move it on the Models page)
         var folder = (modelType, f["type"]?.ToString()) switch
         {
@@ -727,6 +729,7 @@ public partial class MainWindow
             (_, "Text Encoder") => "text_encoders",
             (_, "VAE") or ("VAE", _) => "vae",
             ("LORA" or "LoCon" or "DoRA", _) => "loras",
+            ("TextualInversion", _) => "embeddings",
             ("Upscaler", _) => "upscale_models",
             ("Checkpoint", _) => "checkpoints",
             _ => throw new Exception($"Ember can't use this kind of model ({modelType})."),

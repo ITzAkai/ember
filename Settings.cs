@@ -61,6 +61,7 @@ public class Settings
     public string Lora { get; set; } = "";
     public double LoraStrength { get; set; } = 0.8;
     public List<LoraItemSetting> SavedLoras { get; set; } = new();
+    public List<EmbeddingItemSetting> SavedEmbeddings { get; set; } = new();
     public Dictionary<string, List<LoraItemSetting>> LorasByFamily { get; set; } = new();   // "krea2", "qwen_image", "wan", "sdxl" -> its rows
     public List<LoraSet> LoraSets { get; set; } = new();                                    // named LoRA sets, each for one kind of model
     public bool InpaintEdits { get; set; }                       // painted edits and Expand use the inpainting model, if installed (Remove always does)
@@ -126,4 +127,11 @@ public class LoraItemSetting
 {
     public string Name { get; set; } = "None";
     public double Strength { get; set; } = 0.8;
+}
+
+public class EmbeddingItemSetting
+{
+    public string Name { get; set; } = "None";
+    public double Strength { get; set; } = 1.0;
+    public bool Negative { get; set; }
 }

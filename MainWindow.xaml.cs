@@ -252,6 +252,7 @@ public partial class MainWindow : Window
         {
             CreateLoraRow(settings.Lora, settings.LoraStrength);
         }
+        ApplySavedEmbeddings();
     }
 
     static void Pick(Panel group, string tag, string fallback)
@@ -305,7 +306,7 @@ public partial class MainWindow : Window
             .Select(r => new LoraItemSetting
             {
                 Name = r.Box.SelectedItem as string,
-                Strength = r.Slider?.Value ?? 0.8
+                Strength = Math.Round(r.Slider?.Value ?? 0.8, 2)
             })
             .ToList();
 
@@ -313,6 +314,7 @@ public partial class MainWindow : Window
         var firstActive = settings.SavedLoras.FirstOrDefault();
         settings.Lora = firstActive?.Name ?? "";
         settings.LoraStrength = firstActive?.Strength ?? 0.8;
+        ReadEmbeddingSettings();
     }
 
     // a picked LoRA changes every image, so it shows next to Generate with a one-click off
@@ -444,27 +446,72 @@ public partial class MainWindow : Window
             items.Add(loraName);
         combo.ItemsSource = items;
         combo.SelectedItem = items.Contains(loraName) ? loraName : "None";
-        ApplySearch(combo, LoraSearch.Text, LoraSearchText);
+        ApplyLoraFilter(combo);
 
         var slider = new Slider
         {
-            Minimum = -4.0,
-            Maximum = 4.0,
-            Value = Math.Clamp(strength, -4.0, 4.0),
+            Minimum = -2.0,
+            Maximum = 2.0,
+            Value = Math.Clamp(Math.Round(strength * 20) / 20.0, -2.0, 2.0),
             TickFrequency = 0.05,
+            SmallChange = 0.05,
+            LargeChange = 0.1,
+            IsSnapToTickEnabled = true,
             IsMoveToPointEnabled = true,
             Margin = new Thickness(0, 0, 0, 2)
         };
+
+        var minusBtn = new Button
+        {
+            Content = "−",
+            Style = TryFindResource("Ghost") as Style,
+            Padding = new Thickness(5, 0, 5, 0),
+            FontSize = 12,
+            Width = 22,
+            Height = 22,
+            ToolTip = "Decrease strength by 0.05",
+            Margin = new Thickness(0, 0, 2, 0),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        DockPanel.SetDock(minusBtn, Dock.Right);
+
+        var plusBtn = new Button
+        {
+            Content = "+",
+            Style = TryFindResource("Ghost") as Style,
+            Padding = new Thickness(5, 0, 5, 0),
+            FontSize = 12,
+            Width = 22,
+            Height = 22,
+            ToolTip = "Increase strength by 0.05",
+            Margin = new Thickness(2, 0, 4, 0),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        DockPanel.SetDock(plusBtn, Dock.Right);
+
+        topDock.Children.Remove(valBox);
+        topDock.Children.Remove(titleBlock);
+        topDock.Children.Add(plusBtn);
+        topDock.Children.Add(valBox);
+        topDock.Children.Add(minusBtn);
+        topDock.Children.Add(titleBlock);
+
+        valBox.ToolTip = "Type exact strength or use − / + / slider (0.05 steps; slider −2.00 to 2.00)";
 
         bool updatingVal = false;
         slider.ValueChanged += (_, _) =>
         {
             if (updatingVal) return;
             updatingVal = true;
-            valBox.Text = slider.Value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+            var rounded = Math.Round(slider.Value, 2);
+            valBox.Text = rounded.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
             updatingVal = false;
             UpdateLoraChip();
+            if (ready) SaveSettings();
         };
+
+        minusBtn.Click += (_, _) => { slider.Value = Math.Clamp(Math.Round((slider.Value - 0.05) * 20) / 20.0, slider.Minimum, slider.Maximum); };
+        plusBtn.Click += (_, _) => { slider.Value = Math.Clamp(Math.Round((slider.Value + 0.05) * 20) / 20.0, slider.Minimum, slider.Maximum); };
 
         valBox.TextChanged += (_, _) =>
         {
@@ -472,9 +519,10 @@ public partial class MainWindow : Window
             if (double.TryParse(valBox.Text, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var v))
             {
                 updatingVal = true;
-                slider.Value = Math.Clamp(v, slider.Minimum, slider.Maximum);
+                slider.Value = Math.Clamp(Math.Round(v, 2), slider.Minimum, slider.Maximum);
                 updatingVal = false;
                 UpdateLoraChip();
+                if (ready) SaveSettings();
             }
         };
 
@@ -517,7 +565,81 @@ public partial class MainWindow : Window
             if (RecommendedStrength(combo.SelectedItem as string) is double rs) slider.Value = rs;   // a fresh pick starts at what its page recommends
         };
 
+        combo.Visibility = Visibility.Collapsed;
+        var pickBtn = new Button
+        {
+            Style = TryFindResource("Ghost") as Style,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Padding = new Thickness(8, 5, 10, 5),
+            Margin = new Thickness(0, 0, 0, 6),
+            MinHeight = 36,
+            ToolTip = "Click to pick a LoRA with preview images & Style/Tool/Pose/Char/Concept filters"
+        };
+        var pickContent = new DockPanel();
+        var pickThumb = new Image
+        {
+            Width = 28,
+            Height = 28,
+            Stretch = Stretch.UniformToFill,
+            Margin = new Thickness(0, 0, 8, 0),
+            Clip = new RectangleGeometry(new Rect(0, 0, 28, 28), 4, 4),
+            Visibility = Visibility.Collapsed
+        };
+        DockPanel.SetDock(pickThumb, Dock.Left);
+        var pickChevron = new TextBlock
+        {
+            Text = "▾",
+            FontSize = 12,
+            Foreground = Brush("Muted"),
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(8, 0, 0, 0)
+        };
+        DockPanel.SetDock(pickChevron, Dock.Right);
+        var pickLabel = new TextBlock
+        {
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            VerticalAlignment = VerticalAlignment.Center,
+            FontSize = 12.5
+        };
+        pickContent.Children.Add(pickThumb);
+        pickContent.Children.Add(pickChevron);
+        pickContent.Children.Add(pickLabel);
+        pickBtn.Content = pickContent;
+
+        void RefreshPickBtn()
+        {
+            var sel = combo.SelectedItem as string;
+            if (string.IsNullOrEmpty(sel) || sel == "None")
+            {
+                pickLabel.Text = "None — click to pick…";
+                pickLabel.Foreground = Brush("Muted");
+                pickThumb.Visibility = Visibility.Collapsed;
+                pickThumb.Source = null;
+            }
+            else
+            {
+                var li = loraInfo.GetValueOrDefault(sel);
+                pickLabel.Text = !string.IsNullOrWhiteSpace(li?.Name) ? li.Name : Path.GetFileNameWithoutExtension(sel);
+                pickLabel.Foreground = Brush("Ink");
+                var url = li?.Picture ?? li?.SafePicture;
+                if (!string.IsNullOrEmpty(url))
+                {
+                    pickThumb.Visibility = Visibility.Visible;
+                    ShowPicture(pickThumb, url);
+                }
+                else
+                {
+                    pickThumb.Visibility = Visibility.Collapsed;
+                    pickThumb.Source = null;
+                }
+            }
+        }
+        combo.SelectionChanged += (_, _) => RefreshPickBtn();
+        pickBtn.Click += (_, _) => OpenLoraPicker(row);
+        RefreshPickBtn();
+
         sp.Children.Add(topDock);
+        sp.Children.Add(pickBtn);
         sp.Children.Add(combo);
         sp.Children.Add(info);
         sp.Children.Add(triggerBtn);

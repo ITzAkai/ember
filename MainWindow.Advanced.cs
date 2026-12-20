@@ -69,6 +69,11 @@ public partial class MainWindow
                 UpdateLoraTitles();
                 UpdateLoraChip();
                 break;
+            case "embeddings":
+                EmbeddingRowsPanel.Children.Clear();
+                embeddingRows.Clear();
+                UpdateEmbeddingStatus();
+                break;
             case "sampling":
                 ResetRecommended_Click(null, null);
                 RandomSeed.IsChecked = true;

@@ -172,6 +172,7 @@ public partial class MainWindow
         int count = expand != null || one ? 1 : int.Parse(Picked(CountGroup));      // an expansion is one picture, not variations
         // the words as checked above go into every picture, even if the boxes are edited while the later ones wait their turn
         string prompt = PromptBox.Text, negative = NegativeBox.Text;
+        if (!edit && expand == null) ApplySelectedEmbeddings(ref prompt, ref negative);
         var people = CouplePeople;                  // the people boxes, left to right, as they were when Generate was pressed
         bool runWorkflow = !edit && expand == null && UsingWorkflow;
         await Enqueue(count, async job =>
@@ -398,12 +399,14 @@ public partial class MainWindow
     }
 
     // ---------------- upscale ----------------
-    string upscaleModel;                // first model in ComfyUI\models\upscale_models, if any
+    string upscaleModel;                // photo upscaler in ComfyUI\models\upscale_models
+    string animeUpscaleModel;           // anime upscaler (e.g. RealESRGAN_x4plus_anime_6B.pth)
+    string ActiveUpscaler => AnimeModel && animeUpscaleModel != null ? animeUpscaleModel : (upscaleModel ?? animeUpscaleModel);
 
     void Upscale_Click(object sender, RoutedEventArgs e)
     {
         if (viewing == null) return;
-        if (upscaleModel == null) { ViewerNote.Text = "No upscale model in ComfyUI\\models\\upscale_models."; return; }
+        if (ActiveUpscaler == null) { ViewerNote.Text = "No upscale model in ComfyUI\\models\\upscale_models."; return; }
         var s = viewing;
         var size = ViewerImage.Source is BitmapSource b ? (b.PixelWidth, b.PixelHeight) : (1024, 1024);
         var menu = new ContextMenu { PlacementTarget = UpscaleBtn, Placement = System.Windows.Controls.Primitives.PlacementMode.Top };
@@ -499,7 +502,7 @@ public partial class MainWindow
             if (g["6"]?["inputs"]?["text"] != null) g["6"]["inputs"]["text"] = prompt;
             var vae = g["8"]["inputs"]["vae"].DeepClone();
             g["20"] = Node("LoadImage", new() { ["image"] = image });
-            g["21"] = Node("UpscaleModelLoader", new() { ["model_name"] = upscaleModel });
+            g["21"] = Node("UpscaleModelLoader", new() { ["model_name"] = ActiveUpscaler });
             g["22"] = Node("UltimateSDUpscale", new()
             {
                 ["image"] = Link("20", 0), ["model"] = k["model"].DeepClone(), ["positive"] = k["positive"].DeepClone(), ["negative"] = k["negative"].DeepClone(),
@@ -533,7 +536,7 @@ public partial class MainWindow
             var g = new JsonObject
             {
                 ["20"] = Node("LoadImage", new() { ["image"] = image }),
-                ["21"] = Node("UpscaleModelLoader", new() { ["model_name"] = upscaleModel }),
+                ["21"] = Node("UpscaleModelLoader", new() { ["model_name"] = ActiveUpscaler }),
                 ["22"] = Node("ImageUpscaleWithModel", new() { ["upscale_model"] = Link("21", 0), ["image"] = Link("20", 0) }),
                 ["9"] = Node("SaveImage", new() { ["filename_prefix"] = "forge/up", ["images"] = Link(factor == 4 ? "22" : "23", 0) }),
             };
